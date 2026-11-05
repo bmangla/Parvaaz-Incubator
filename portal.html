@@ -1,0 +1,1119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parvaaz Student Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Didact+Gothic&display=swap">
+<style>
+/* Same teal and coral look as the program site, always on white */
+:root {
+  --page: #ffffff;
+  --tint: #eef7f6;
+  --ink: #102a2a;
+  --ink-soft: #4a5f5e;
+  --rule: #d4e3e1;
+  --brand: #0f6b66;
+  --brand-ink: #0f6b66;
+  --coral: #e8603c;
+  --coral-tint: #fff4ef;
+  --cta: #c9481f;
+  --cta-hover: #e8603c;
+  --ok: #1d7a46;
+  --ok-tint: #e3f4ea;
+  --warn: #8a5a00;
+  --warn-tint: #fdf0d2;
+  --bad: #b3261e;
+  --bad-tint: #fbe4e2;
+  --on-dark: #ffffff;
+  --on-dark-soft: #d3ebe8;
+  --f: "Century Gothic", CenturyGothic, "URW Gothic", "Didact Gothic", "Avenir Next", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--page); color: var(--ink); font-family: var(--f); font-size: 1rem; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+a { color: var(--brand-ink); }
+h1, h2, h3, h4 { margin: 0; line-height: 1.25; text-wrap: balance; }
+p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+.wrap { max-width: 1100px; margin-inline: auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+@media (min-width: 720px) { .wrap { padding-left: max(32px, env(safe-area-inset-left, 0px)); padding-right: max(32px, env(safe-area-inset-right, 0px)); } }
+
+.top { background: var(--brand); color: var(--on-dark); padding-top: env(safe-area-inset-top, 0px); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px; flex-wrap: wrap; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--on-dark); text-decoration: none; font-weight: 700; font-size: 1.2rem; line-height: 1.1; }
+.brand small { display: block; font-weight: 400; font-size: .85rem; color: var(--on-dark-soft); }
+.top a.back { color: var(--on-dark-soft); font-size: .9rem; }
+
+main { padding-block: 28px 64px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 18px; border-radius: 2px; border: 0; background: var(--cta); color: #fff; font-weight: 700; cursor: pointer; text-decoration: none; }
+.btn:hover { background: var(--cta-hover); }
+.btn:disabled { opacity: .6; cursor: progress; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--ink-soft); font-weight: 400; }
+.btn.ghost:hover { background: var(--tint); }
+.btn.small { padding: 6px 12px; font-size: .88rem; }
+.btn.danger { background: transparent; color: var(--bad); border: 1px solid var(--bad); font-weight: 400; }
+.btn.danger.armed { background: var(--bad); color: #fff; }
+.btn.slot { background: #fff; color: var(--brand-ink); border: 1px solid var(--brand); font-weight: 700; padding: 6px 12px; font-size: .88rem; }
+.btn.slot:hover, .btn.slot[aria-pressed=true] { background: var(--brand); color: #fff; }
+label { display: grid; gap: 4px; font-size: .9rem; font-weight: 700; color: var(--ink); }
+input[type=text], input[type=email], input[type=url], input[type=number], input[type=date], input[type=time], select, textarea {
+  width: 100%; padding: 9px 11px; border: 1px solid var(--rule); border-radius: 2px; background: #fff; font-weight: 400;
+}
+textarea { min-height: 110px; resize: vertical; }
+textarea.short { min-height: 70px; }
+input[type=file] { font-size: .9rem; font-weight: 400; }
+.hint { font-size: .82rem; font-weight: 400; color: var(--ink-soft); }
+.msg { font-size: .9rem; padding: 8px 12px; border-radius: 2px; }
+.msg.ok { background: var(--ok-tint); color: var(--ok); }
+.msg.bad { background: var(--bad-tint); color: var(--bad); }
+.msg.info { background: var(--tint); color: var(--ink); }
+.chip { display: inline-block; font-size: .72rem; letter-spacing: .05em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; white-space: nowrap; vertical-align: middle; }
+.chip.ok { background: var(--ok-tint); color: var(--ok); }
+.chip.warn { background: var(--warn-tint); color: var(--warn); }
+.chip.bad { background: var(--bad-tint); color: var(--bad); }
+.chip.role { background: var(--tint); color: var(--brand-ink); }
+.chip.next { background: var(--coral-tint); color: var(--cta); }
+
+.card { border: 1px solid var(--rule); padding: 22px; background: #fff; }
+.narrow { max-width: 460px; margin: 24px auto; display: grid; gap: 16px; }
+.narrow h1 { font-size: 1.5rem; }
+.narrow p { color: var(--ink-soft); }
+.stack { display: grid; gap: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .grid3 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.section-title { font-size: 1.15rem; margin: 30px 0 12px; }
+.section-title:first-child { margin-top: 0; }
+
+.demo { background: var(--warn-tint); border-bottom: 1px solid #f0d58a; font-size: .9rem; }
+.demo .wrap { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-block: 10px; }
+.demo b { color: var(--warn); }
+
+.who { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); margin-bottom: 18px; }
+.who h1 { font-size: 1.45rem; }
+.who .hint { margin-top: 2px; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-bottom: 2px solid var(--rule); margin-bottom: 22px; }
+.tabs button { flex: none; padding: 10px 14px; border: 0; background: transparent; cursor: pointer; text-transform: uppercase; font-size: .82rem; letter-spacing: .05em; color: var(--ink-soft); border-bottom: 3px solid transparent; margin-bottom: -2px; }
+.tabs button[aria-selected=true] { color: var(--brand-ink); border-bottom-color: var(--brand); font-weight: 700; }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stat { background: var(--tint); padding: 14px 16px; }
+.stat b { display: block; font-size: 1.8rem; line-height: 1.1; color: var(--brand-ink); font-variant-numeric: tabular-nums; }
+.stat span { font-size: .85rem; color: var(--ink-soft); }
+
+/* Student dashboard */
+.course-card { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0; border: 1px solid var(--rule); }
+@media (max-width: 760px) { .course-card { grid-template-columns: minmax(0, 1fr); } }
+.course-card > div { padding: 22px; display: grid; gap: 10px; align-content: start; }
+.course-card .stage { background: var(--tint); }
+.course-card h2 { font-size: 1.35rem; }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: .92rem; }
+.facts dt { color: var(--ink-soft); }
+.facts dd { margin: 0; }
+.bar { height: 10px; background: #fff; border: 1px solid var(--rule); overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--brand); }
+.stage .big { font-size: 1.6rem; font-weight: 700; color: var(--brand-ink); line-height: 1.15; }
+.next-list { display: grid; gap: 12px; }
+.next-item { border: 1px solid var(--rule); border-left: 4px solid var(--coral); padding: 14px 18px; display: grid; gap: 6px; }
+.next-item .when { font-size: .8rem; letter-spacing: .05em; text-transform: uppercase; color: var(--cta); font-weight: 700; }
+
+.lesson { border: 1px solid var(--rule); }
+.lesson + .lesson { margin-top: 12px; }
+.lesson > summary { list-style: none; cursor: pointer; padding: 14px 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.lesson > summary::-webkit-details-marker { display: none; }
+.lesson > summary h3 { font-size: 1.05rem; }
+.lesson > summary .hint { display: block; margin-top: 2px; }
+.lesson[open] > summary { border-bottom: 1px solid var(--rule); background: var(--tint); }
+.lesson .body { padding: 18px; display: grid; gap: 18px; }
+.block h4 { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-ink); margin-bottom: 6px; }
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.feedback { border-left: 4px solid var(--coral); background: var(--coral-tint); padding: 12px 16px; }
+
+/* Office hours */
+.hosts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .hosts { grid-template-columns: minmax(0, 1fr); } }
+.host { border: 1px solid var(--rule); padding: 18px; display: grid; gap: 10px; align-content: start; }
+.host-head { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; align-items: center; }
+.avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--tint); color: var(--brand-ink); display: grid; place-items: center; font-weight: 700; }
+.host h3 { font-size: 1.05rem; }
+.day { display: grid; gap: 6px; }
+.day b { font-size: .85rem; color: var(--ink-soft); font-weight: 400; }
+.booking { background: var(--tint); padding: 14px; display: grid; gap: 10px; }
+.mine { border: 1px solid var(--rule); border-left: 4px solid var(--brand); padding: 14px 18px; display: grid; gap: 6px; }
+.mine + .mine { margin-top: 10px; }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--rule); }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); background: var(--tint); }
+tr:last-child td { border-bottom: 0; }
+
+.sub { border: 1px solid var(--rule); padding: 16px 18px; display: grid; gap: 12px; }
+.sub + .sub { margin-top: 12px; }
+.sub-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline; }
+.empty { padding: 28px; text-align: center; color: var(--ink-soft); border: 1px dashed var(--rule); }
+.loading { color: var(--ink-soft); padding: 24px 0; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 22 C 11 20, 18 13, 29 4" fill="none" stroke="#e8603c" stroke-width="2.4" stroke-linecap="round"/><path d="M29 4 L 20 6.5 M29 4 L 26.5 13" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/><circle cx="4" cy="22" r="2.6" fill="#ffffff"/></svg>
+      <span>Parvaaz<small>Student portal</small></span>
+    </a>
+    <a class="back" href="index.html">← Back to the program site</a>
+  </div>
+</header>
+<div class="demo" id="demo-bar" hidden>
+  <div class="wrap">
+    <b>Preview mode</b>
+    <span>Not connected to Supabase yet. Example data only, nothing is saved.</span>
+    <span class="row" id="demo-roles"></span>
+  </div>
+</div>
+<main class="wrap" id="app"><p class="loading">Loading the portal…</p></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+"use strict";
+const CFG = window.PARVAAZ_CONFIG || {};
+const CONNECTED = !!(CFG.supabaseUrl && !CFG.supabaseUrl.startsWith("PASTE") && CFG.supabaseAnonKey && window.supabase);
+const CONTACT = CFG.contactEmail || "parvaazincubator@gmail.com";
+const ROLE_LABEL = { admin: "Admin", instructor: "Instructor", mentor: "Mentor", student: "Student", pending: "Awaiting approval" };
+const FORMAT_LABEL = { "16-week": "16-week course", "2-week": "2-week crash course" };
+const FORMAT_WEEKS = { "16-week": 16, "2-week": 2 };
+const HOSTS = ["mentor", "instructor", "admin"];
+
+// ---------------------------------------------------------------------------
+// Small helpers. User-entered text always goes in through textContent.
+// ---------------------------------------------------------------------------
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "text") el.textContent = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k in el && k !== "list") el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+const $app = document.getElementById("app");
+function mount(...nodes) { $app.replaceChildren(...nodes); }
+function msg(kind, text) { return h("p", { class: "msg " + kind, role: kind === "bad" ? "alert" : "status", text }); }
+const pad = (n) => String(n).padStart(2, "0");
+function dateKey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function today() { return dateKey(new Date()); }
+function addDays(key, n) { const d = new Date(key + "T00:00:00"); d.setDate(d.getDate() + n); return dateKey(d); }
+function daysBetween(a, b) { return Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 864e5); }
+function fmtDate(d, withDay) {
+  if (!d) return "";
+  const dt = new Date(d.length === 10 ? d + "T00:00:00" : d);
+  return dt.toLocaleDateString("en-IN", { weekday: withDay ? "short" : undefined, day: "numeric", month: "short", year: "numeric" });
+}
+function fmtDay(iso) { return new Date(iso).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); }
+function fmtClock(iso) { return new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }); }
+function fmtTime(d) { return d ? new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : ""; }
+function safeHref(url) { try { const u = new URL(url); return u.protocol === "http:" || u.protocol === "https:" ? u.href : null; } catch { return null; } }
+function oneOf(x) { return Array.isArray(x) ? (x[0] || null) : (x || null); }
+function errText(e) { return (e && (e.message || e.error_description)) || "Something went wrong. Try again."; }
+function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = label; }
+function initials(name) { return (name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join(""); }
+function courseName(c) { return c ? c.name + (c.cohort ? " · " + c.cohort : "") : "All courses"; }
+// A destructive button that asks for a second click instead of a browser dialog
+function confirmButton(label, onConfirm, doing) {
+  let armed = false, timer;
+  const b = h("button", { type: "button", class: "btn small danger", text: label });
+  b.addEventListener("click", async () => {
+    if (!armed) { armed = true; b.classList.add("armed"); b.textContent = "Click again to confirm"; timer = setTimeout(() => { armed = false; b.classList.remove("armed"); b.textContent = label; }, 4000); return; }
+    clearTimeout(timer); busy(b, true, doing || "Deleting…"); await onConfirm();
+  });
+  return b;
+}
+
+// Calendar: an "Add to Google Calendar" link and a .ics file (Outlook, Apple Calendar) for one office hour.
+// title/details are plain text; the meeting link goes in as the event location.
+function calStamp(d) { return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""); }
+function calendarButtons(slot, title, details) {
+  const start = new Date(slot.starts_at), end = new Date(start.getTime() + (slot.minutes || 30) * 60e3);
+  const link = safeHref(slot.meeting_link) || "";
+  const body = [details, link ? "Join: " + link : "", "Parvaaz student portal: " + location.href.split("#")[0]].filter(Boolean).join("\n\n");
+  const g = "https://calendar.google.com/calendar/render?action=TEMPLATE"
+    + "&text=" + encodeURIComponent(title)
+    + "&dates=" + calStamp(start) + "/" + calStamp(end)
+    + "&details=" + encodeURIComponent(body)
+    + (link ? "&location=" + encodeURIComponent(link) : "");
+  const esc = (s) => String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  const ics = () => ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Parvaaz AI Incubator//Portal//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "BEGIN:VEVENT", "UID:" + slot.id + "@parvaaz-portal", "DTSTAMP:" + calStamp(new Date()), "DTSTART:" + calStamp(start), "DTEND:" + calStamp(end),
+    "SUMMARY:" + esc(title), "DESCRIPTION:" + esc(body), link ? "LOCATION:" + esc(link) : "", link ? "URL:" + link : "",
+    "BEGIN:VALARM", "TRIGGER:-PT15M", "ACTION:DISPLAY", "DESCRIPTION:" + esc(title), "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
+  const file = h("button", { type: "button", class: "btn ghost small", text: "Outlook / Apple (.ics)", onclick: () => {
+    const url = URL.createObjectURL(new Blob([ics()], { type: "text/calendar" }));
+    const a = h("a", { href: url, download: "parvaaz-office-hour.ics" });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } });
+  return h("span", { class: "row" },
+    h("a", { class: "btn ghost small", href: g, target: "_blank", rel: "noopener noreferrer", text: "Add to Google Calendar" }), file);
+}
+
+// ---------------------------------------------------------------------------
+// Data layer: Supabase when connected, an in-memory example set otherwise.
+// Both return the same shapes.
+// ---------------------------------------------------------------------------
+function supabaseApi() {
+  const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
+  let uid = null;
+  const ok = ({ data, error }) => { if (error) throw error; return data; };
+  const fileName = (name) => name.replace(/[^\w.\-]+/g, "_").slice(-80);
+  const HOST = "host:profiles!office_hours_host_id_fkey(id, full_name, role, headline, bio)";
+  const BOOKER = "booker:profiles!office_hours_booked_by_fkey(full_name, email)";
+  const soon = () => new Date(Date.now() - 60 * 60e3).toISOString();
+  return {
+    async session() { const { data } = await sb.auth.getSession(); uid = data.session?.user?.id || null; return data.session; },
+    onAuth(cb) { sb.auth.onAuthStateChange((_e, s) => { uid = s?.user?.id || null; cb(s); }); },
+    async signIn(email) { ok(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split("#")[0] } })); },
+    async signOut() { await sb.auth.signOut(); },
+    async me() { return ok(await sb.from("profiles").select("*").eq("id", uid).single()); },
+    async saveProfile(fields) { ok(await sb.from("profiles").update(fields).eq("id", uid)); },
+    // Courses
+    async courses() { return ok(await sb.from("courses").select("*").order("start_date", { nullsFirst: false })); },
+    async saveCourse(c) {
+      const row = { name: c.name, format: c.format, cohort: c.cohort, location: c.location, start_date: c.start_date || null, end_date: c.end_date || null, description: c.description };
+      if (c.id) ok(await sb.from("courses").update(row).eq("id", c.id)); else ok(await sb.from("courses").insert(row));
+    },
+    async deleteCourse(c) { ok(await sb.from("courses").delete().eq("id", c.id)); },
+    // Sessions
+    async lessons() { return ok(await sb.from("lessons").select("*").order("position").order("created_at")); },
+    async saveLesson(lesson, file) {
+      const row = { course_id: lesson.course_id || null, position: lesson.position, title: lesson.title, session_date: lesson.session_date || null, preview: lesson.preview, plan: lesson.plan, homework: lesson.homework, due_date: lesson.due_date || null, updated_at: new Date().toISOString() };
+      if (file) {
+        const path = crypto.randomUUID() + "/" + fileName(file.name);
+        ok(await sb.storage.from("lesson-files").upload(path, file));
+        if (lesson.attachment_path) await sb.storage.from("lesson-files").remove([lesson.attachment_path]);
+        row.attachment_path = path; row.attachment_name = file.name;
+      }
+      if (lesson.id) ok(await sb.from("lessons").update(row).eq("id", lesson.id)); else ok(await sb.from("lessons").insert(row));
+    },
+    async deleteLesson(lesson) {
+      ok(await sb.from("lessons").delete().eq("id", lesson.id));
+      if (lesson.attachment_path) await sb.storage.from("lesson-files").remove([lesson.attachment_path]);
+    },
+    async fileUrl(bucket, path) { return ok(await sb.storage.from(bucket).createSignedUrl(path, 3600)).signedUrl; },
+    // Homework
+    async mySubmissions() { return ok(await sb.from("submissions").select("*, feedback(*)").eq("student_id", uid)); },
+    async submit(lessonId, answer, link, file, existing) {
+      const row = { lesson_id: lessonId, student_id: uid, answer, link, updated_at: new Date().toISOString() };
+      if (!existing) row.submitted_at = row.updated_at;
+      if (file) {
+        const path = uid + "/" + lessonId + "/" + Date.now() + "-" + fileName(file.name);
+        ok(await sb.storage.from("homework-files").upload(path, file));
+        row.file_path = path; row.file_name = file.name;
+      }
+      ok(await sb.from("submissions").upsert(row, { onConflict: "lesson_id,student_id" }));
+    },
+    async lessonSubmissions(lessonId) { return ok(await sb.from("submissions").select("*, feedback(*)").eq("lesson_id", lessonId)); },
+    async allSubmissions() { return ok(await sb.from("submissions").select("id, feedback(id)")); },
+    async saveFeedback(submissionId, comment, grade) {
+      ok(await sb.from("feedback").upsert({ submission_id: submissionId, comment, grade, instructor_id: uid, updated_at: new Date().toISOString() }, { onConflict: "submission_id" }));
+    },
+    // People
+    async people() { return ok(await sb.from("profiles").select("*").order("created_at")); },
+    async hosts() { return ok(await sb.from("profiles").select("id, full_name, role, headline, bio").in("role", ["mentor", "instructor"]).order("full_name")); },
+    async setAccess(id, role, courseId) { ok(await sb.rpc("set_user_access", { target: id, new_role: role, new_course: courseId || null })); },
+    // Office hours
+    async openSlots() { return ok(await sb.from("office_hours").select("*, " + HOST).is("booked_by", null).gt("starts_at", new Date().toISOString()).order("starts_at")); },
+    async myBookings() { return ok(await sb.from("office_hours").select("*, " + HOST).eq("booked_by", uid).gt("starts_at", soon()).order("starts_at")); },
+    async book(slotId, topic) { ok(await sb.rpc("book_office_hour", { slot: slotId, booking_topic: topic })); },
+    async cancelBooking(slotId) { ok(await sb.rpc("cancel_office_hour", { slot: slotId })); },
+    async mySlots() { return ok(await sb.from("office_hours").select("*, " + BOOKER).eq("host_id", uid).gt("starts_at", soon()).order("starts_at")); },
+    async allSlots() { return ok(await sb.from("office_hours").select("*, " + HOST + ", " + BOOKER).gt("starts_at", soon()).order("starts_at")); },
+    async addSlots(rows) { ok(await sb.from("office_hours").insert(rows.map((r) => ({ ...r, host_id: uid })))); },
+    async deleteSlot(id) { ok(await sb.from("office_hours").delete().eq("id", id)); },
+  };
+}
+
+function demoApi() {
+  const now = Date.now();
+  const t = today();
+  const iso = (daysAgo) => new Date(now - daysAgo * 864e5).toISOString();
+  const at = (dayOffset, hour, min) => { const d = new Date(addDays(t, dayOffset) + "T00:00:00"); d.setHours(hour, min || 0, 0, 0); return d.toISOString(); };
+  const courses = [
+    { id: "c16", name: "16-week course", format: "16-week", cohort: "Example cohort, GNDEC 2026", location: "GNDEC, Ludhiana", start_date: addDays(t, -91), end_date: addDays(t, 21), description: "Example course description: build and deploy AI products for local businesses, and learn to find your first paying customers." },
+    { id: "c2", name: "2-week crash course", format: "2-week", cohort: "Example winter cohort", location: "Online", start_date: addDays(t, 30), end_date: addDays(t, 43), description: "Example course description: an intensive introduction to building with AI." },
+  ];
+  const people = [
+    { id: "u-admin", email: "admin@example.org", full_name: "Example admin", role: "admin", course_id: null, headline: "", bio: "", created_at: iso(30) },
+    { id: "u-inst", email: "instructor@example.org", full_name: "Example instructor", role: "instructor", course_id: null, headline: "Lead instructor", bio: "Example bio: teaches product building with Claude Code.", created_at: iso(29) },
+    { id: "u-m1", email: "mentor.one@example.org", full_name: "Example mentor one", role: "mentor", course_id: null, headline: "Startup founder", bio: "Example bio: can help with pricing, sales and finding first customers.", created_at: iso(28) },
+    { id: "u-m2", email: "mentor.two@example.org", full_name: "Example mentor two", role: "mentor", course_id: null, headline: "Software engineer", bio: "Example bio: can help with deploying apps and WhatsApp integrations.", created_at: iso(27) },
+    { id: "u-s1", email: "student.a@example.org", full_name: "Example student A", role: "student", course_id: "c16", headline: "", bio: "", created_at: iso(20) },
+    { id: "u-s2", email: "student.b@example.org", full_name: "Example student B", role: "student", course_id: "c16", headline: "", bio: "", created_at: iso(19) },
+    { id: "u-p1", email: "new.applicant@example.org", full_name: "Example new sign-up", role: "pending", course_id: null, headline: "", bio: "", created_at: iso(1) },
+  ];
+  const exampleLinks = { "u-inst": "https://meet.example.org/instructor", "u-m1": "https://meet.example.org/mentor-one", "u-m2": "https://zoom.example.org/mentor-two" };
+  for (const p of people) p.meeting_link = exampleLinks[p.id] || "";
+  const L = (id, pos, title, offset, preview, plan, homework, dueOffset) => ({ id, course_id: "c16", position: pos, title, session_date: addDays(t, offset), preview, plan, homework, due_date: dueOffset == null ? null : addDays(t, dueOffset), attachment_path: null, attachment_name: null });
+  const lessons = [
+    L("l1", 1, "Example session: ship your first prototype", -21, "Example preview: you will build and deploy a one-page site.", "Example lesson plan.\n1. Set up Claude Code.\n2. Build a one-page storefront.\n3. Deploy it and share the link.", "Example homework: deploy a one-page site for a shop you know and share the link.", -14),
+    L("l2", 2, "Example session: interview a shop owner", -14, "Example preview: prepare for field interviews.", "Example lesson plan.\nPrepare five questions, visit one shop, and note what tools they wish they had.", "Example homework: write up your interview in 300 words.", -7),
+    L("l3", 3, "Example session: build an inventory tool", -7, "Example preview: an inventory tracker for a shop.", "Example lesson plan.\nModel products and stock, add a low-stock alert, and deploy.", "Example homework: add one feature your shop owner asked for.", 2),
+    L("l4", 4, "Example session: WhatsApp chatbots", 3, "Example preview: next week you will connect a simple chatbot to WhatsApp so a shop can answer common customer questions automatically. Bring one shop's top five customer questions.", "Example lesson plan (hidden from students until the session).", "", null),
+    L("l5", 5, "Example session: pricing and your first sale", 10, "Example preview: pricing your product.", "Example lesson plan.", "", null),
+  ];
+  const subs = [
+    { id: "s1", lesson_id: "l1", student_id: "u-s1", answer: "Example answer: I built a storefront for a local bakery.", link: "https://example.org", file_path: null, file_name: null, submitted_at: iso(16), updated_at: iso(16) },
+  ];
+  const feedback = [{ id: "f1", submission_id: "s1", comment: "Example feedback: clear and well deployed. Add prices next.", grade: "Complete", instructor_id: "u-inst", updated_at: iso(15) }];
+  const slots = [
+    { id: "o1", host_id: "u-m1", starts_at: at(1, 16, 0), minutes: 30, meeting_link: "https://meet.example.org/mentor-one", booked_by: null, topic: "" },
+    { id: "o2", host_id: "u-m1", starts_at: at(1, 16, 30), minutes: 30, meeting_link: "https://meet.example.org/mentor-one", booked_by: null, topic: "" },
+    { id: "o3", host_id: "u-m2", starts_at: at(2, 11, 0), minutes: 30, meeting_link: "https://meet.example.org/mentor-two", booked_by: "u-s2", topic: "Example topic: deploying my app" },
+    { id: "o4", host_id: "u-m2", starts_at: at(2, 11, 30), minutes: 30, meeting_link: "https://meet.example.org/mentor-two", booked_by: null, topic: "" },
+    { id: "o5", host_id: "u-inst", starts_at: at(3, 15, 0), minutes: 30, meeting_link: "https://meet.example.org/instructor", booked_by: null, topic: "" },
+  ];
+  const files = {};
+  let uid = null, authCb = () => {};
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const person = (id) => people.find((p) => p.id === id);
+  const withFb = (s) => ({ ...clone(s), feedback: clone(feedback.find((f) => f.submission_id === s.id) || null) });
+  const withPeople = (o) => { const h0 = person(o.host_id), b = o.booked_by && person(o.booked_by); return { ...clone(o), host: h0 && { id: h0.id, full_name: h0.full_name, role: h0.role, headline: h0.headline, bio: h0.bio }, booker: b ? { full_name: b.full_name, email: b.email } : null }; };
+  const fakeFile = (file) => { const p = "demo/" + Date.now() + "/" + file.name; files[p] = URL.createObjectURL(file); return p; };
+  const future = (o) => new Date(o.starts_at).getTime() > Date.now();
+  const byTime = (a, b) => a.starts_at.localeCompare(b.starts_at);
+  return {
+    demo: true,
+    setUser(id) { uid = id; authCb(id ? { user: { id } } : null); },
+    async session() { return uid ? { user: { id: uid } } : null; },
+    onAuth(cb) { authCb = cb; },
+    async signIn() {},
+    async signOut() { this.setUser(null); },
+    async me() { return clone(person(uid)); },
+    async saveProfile(f) { Object.assign(person(uid), f); },
+    async courses() { return clone(courses); },
+    async saveCourse(c) { if (c.id) Object.assign(courses.find((x) => x.id === c.id), c); else courses.push({ ...c, id: "c" + Date.now() }); },
+    async deleteCourse(c) { courses.splice(courses.findIndex((x) => x.id === c.id), 1); },
+    async lessons() {
+      const me = person(uid);
+      const mine = me.role === "student" ? lessons.filter((l) => !l.course_id || l.course_id === me.course_id) : lessons;
+      return clone(mine).sort((a, b) => a.position - b.position);
+    },
+    async saveLesson(l, file) {
+      const row = { ...l, course_id: l.course_id || null, session_date: l.session_date || null, due_date: l.due_date || null };
+      if (file) { row.attachment_path = fakeFile(file); row.attachment_name = file.name; }
+      if (l.id) Object.assign(lessons.find((x) => x.id === l.id), row); else lessons.push({ ...row, id: "l" + Date.now() });
+    },
+    async deleteLesson(l) { lessons.splice(lessons.findIndex((x) => x.id === l.id), 1); },
+    async fileUrl(_b, path) { return files[path] || "#"; },
+    async mySubmissions() { return subs.filter((s) => s.student_id === uid).map(withFb); },
+    async submit(lessonId, answer, link, file) {
+      const now2 = new Date().toISOString();
+      let s = subs.find((x) => x.lesson_id === lessonId && x.student_id === uid);
+      if (!s) { s = { id: "s" + Date.now(), lesson_id: lessonId, student_id: uid, submitted_at: now2, file_path: null, file_name: null }; subs.push(s); }
+      Object.assign(s, { answer, link, updated_at: now2 });
+      if (file) { s.file_path = fakeFile(file); s.file_name = file.name; }
+    },
+    async lessonSubmissions(lessonId) { return subs.filter((s) => s.lesson_id === lessonId).map(withFb); },
+    async allSubmissions() { return subs.map((s) => ({ id: s.id, feedback: feedback.find((f) => f.submission_id === s.id) ? [{}] : [] })); },
+    async saveFeedback(submissionId, comment, grade) {
+      const f = feedback.find((x) => x.submission_id === submissionId);
+      const row = { submission_id: submissionId, comment, grade, instructor_id: uid, updated_at: new Date().toISOString() };
+      if (f) Object.assign(f, row); else feedback.push({ id: "f" + Date.now(), ...row });
+    },
+    async people() { return clone(people); },
+    async hosts() { return clone(people.filter((p) => p.role === "mentor" || p.role === "instructor")); },
+    async setAccess(id, role, courseId) {
+      if (id === uid && role !== "admin") throw new Error("Admins cannot remove their own admin role");
+      Object.assign(person(id), { role, course_id: courseId || null });
+    },
+    async openSlots() { return slots.filter((o) => !o.booked_by && future(o)).sort(byTime).map(withPeople); },
+    async myBookings() { return slots.filter((o) => o.booked_by === uid && future(o)).sort(byTime).map(withPeople); },
+    async book(slotId, topic) {
+      if (slots.filter((o) => o.booked_by === uid && future(o)).length >= 3) throw new Error("You already have 3 upcoming bookings. Cancel one to book another.");
+      const o = slots.find((x) => x.id === slotId);
+      if (!o || o.booked_by) throw new Error("Sorry, that slot was just taken. Pick another time.");
+      Object.assign(o, { booked_by: uid, topic: topic || "" });
+    },
+    async cancelBooking(slotId) { Object.assign(slots.find((x) => x.id === slotId), { booked_by: null, topic: "" }); },
+    async mySlots() { return slots.filter((o) => o.host_id === uid && future(o)).sort(byTime).map(withPeople); },
+    async allSlots() { return slots.filter(future).sort(byTime).map(withPeople); },
+    async addSlots(rows) {
+      for (const r of rows) {
+        if (slots.find((o) => o.host_id === uid && o.starts_at === r.starts_at)) throw new Error("You already have a slot at " + fmtTime(r.starts_at) + ".");
+        slots.push({ ...r, id: "o" + Math.random().toString(36).slice(2), host_id: uid, booked_by: null, topic: "" });
+      }
+    },
+    async deleteSlot(id) { slots.splice(slots.findIndex((x) => x.id === id), 1); },
+  };
+}
+
+const api = CONNECTED ? supabaseApi() : demoApi();
+const state = { profile: null, tab: null, reviewLesson: null, flash: null };
+
+// ---------------------------------------------------------------------------
+// Sign-in, first-time name, waiting for approval
+// ---------------------------------------------------------------------------
+async function route() {
+  const session = await api.session();
+  if (!session) return renderSignIn();
+  let profile;
+  try { profile = await api.me(); } catch (e) { return mount(h("div", { class: "narrow" }, msg("bad", "Your profile couldn't be loaded. " + errText(e)), signOutButton())); }
+  state.profile = profile;
+  if (!profile.full_name) return renderName();
+  if (profile.role === "pending") return renderPending();
+  const tabs = tabsFor(profile.role);
+  if (!tabs.find((t) => t.id === state.tab)) state.tab = tabs[0].id;
+  renderShell();
+}
+
+function signOutButton() {
+  return h("button", { type: "button", class: "btn ghost small", text: "Sign out", onclick: async () => { await api.signOut(); state.tab = null; route(); } });
+}
+
+function renderSignIn() {
+  const email = h("input", { type: "email", id: "email", required: true, autocomplete: "email", placeholder: "name@college.edu" });
+  const out = h("div");
+  const btn = h("button", { type: "submit", class: "btn", text: "Email me a login link" });
+  const form = h("form", { class: "card stack", onsubmit: async (e) => {
+    e.preventDefault();
+    if (api.demo) { out.replaceChildren(msg("info", "Preview mode doesn't send emails. Use the buttons in the yellow bar to see each role.")); return; }
+    if (!email.value.trim()) return;
+    busy(btn, true, "Sending…");
+    try { await api.signIn(email.value.trim()); out.replaceChildren(msg("ok", "Check your inbox for a login link from Parvaaz. It works once, on this device.")); }
+    catch (err) { out.replaceChildren(msg("bad", errText(err))); }
+    busy(btn, false, "Email me a login link");
+  } },
+    h("label", { for: "email" }, "Your email", email),
+    btn, out,
+    h("p", { class: "hint", text: "No password needed. New here? Sign in once, and the Parvaaz team will approve your account." }));
+  mount(h("div", { class: "narrow" },
+    h("h1", { text: "Sign in to the student portal" }),
+    h("p", { text: "Students, instructors, mentors and the Parvaaz team sign in here." }),
+    form,
+    h("p", { class: "hint" }, "Questions? Write to ", h("b", { text: CONTACT }), ".")));
+}
+
+function renderName() {
+  const name = h("input", { type: "text", id: "full-name", required: true, autocomplete: "name", placeholder: "Your full name" });
+  const out = h("div");
+  const btn = h("button", { type: "submit", class: "btn", text: "Continue" });
+  mount(h("div", { class: "narrow" },
+    h("h1", { text: "Welcome to Parvaaz" }),
+    h("p", { text: "Tell us your name so instructors and mentors know who you are." }),
+    h("form", { class: "card stack", onsubmit: async (e) => {
+      e.preventDefault();
+      const v = name.value.trim();
+      if (!v) { out.replaceChildren(msg("bad", "Enter your name to continue.")); return; }
+      busy(btn, true, "Saving…");
+      try { await api.saveProfile({ full_name: v }); route(); } catch (err) { out.replaceChildren(msg("bad", errText(err))); busy(btn, false, "Continue"); }
+    } }, h("label", { for: "full-name" }, "Full name", name), btn, out)));
+}
+
+function renderPending() {
+  mount(h("div", { class: "narrow" },
+    h("h1", { text: "Your account is waiting for approval" }),
+    h("p", { text: "Thanks for signing in, " + state.profile.full_name + ". The Parvaaz team will approve your account and add you to your course. Check back soon." }),
+    h("p", { class: "hint" }, "Signed in as ", h("b", { text: state.profile.email }), ". Questions? Write to ", h("b", { text: CONTACT }), "."),
+    h("div", {}, signOutButton())));
+}
+
+// ---------------------------------------------------------------------------
+// Tabs per role
+// ---------------------------------------------------------------------------
+function tabsFor(role) {
+  const T = {
+    course: { id: "course", label: "My course", render: renderMyCourse },
+    book: { id: "book", label: "Office hours", render: renderBookOfficeHours },
+    overview: { id: "overview", label: "Overview", render: renderOverview },
+    courses: { id: "courses", label: "Courses", render: renderCourses },
+    review: { id: "review", label: "Homework and feedback", render: renderReview },
+    sessions: { id: "sessions", label: "Sessions", render: renderManageSessions },
+    host: { id: "host", label: "My office hours", render: renderHostOfficeHours },
+    people: { id: "people", label: "People and roles", render: renderPeople },
+    profile: { id: "profile", label: "My profile", render: renderMyProfile },
+  };
+  if (role === "student") return [T.course, T.book];
+  if (role === "mentor") return [T.host, T.profile];
+  if (role === "instructor") return [T.review, T.sessions, T.host, T.profile];
+  return [T.overview, T.courses, T.review, T.sessions, T.host, T.people, T.profile];
+}
+
+function renderShell() {
+  const p = state.profile;
+  const tabs = tabsFor(p.role);
+  const panel = h("div", { id: "panel" });
+  const tabBar = h("div", { class: "tabs", role: "tablist" }, tabs.map((t) =>
+    h("button", { type: "button", role: "tab", "aria-selected": String(t.id === state.tab), text: t.label, onclick: () => { state.tab = t.id; state.flash = null; renderShell(); } })));
+  mount(
+    h("div", { class: "who" },
+      h("div", {}, h("h1", { text: "Hello, " + p.full_name }),
+        h("p", { class: "hint" }, h("span", { class: "chip role", text: ROLE_LABEL[p.role] }), " · ", p.email)),
+      signOutButton()),
+    tabBar,
+    panel);
+  panel.append(h("p", { class: "loading", text: "Loading…" }));
+  tabs.find((t) => t.id === state.tab).render(panel).catch((e) => panel.replaceChildren(msg("bad", errText(e))));
+}
+function takeFlash() { const f = state.flash ? msg("ok", state.flash) : ""; state.flash = null; return f; }
+
+// ---------------------------------------------------------------------------
+// Student: my course (details, stage, next week, completed sessions)
+// ---------------------------------------------------------------------------
+function courseStage(course, sessions) {
+  const t = today();
+  const weeks = FORMAT_WEEKS[course.format] || 16;
+  const done = sessions.filter((l) => !l.session_date || l.session_date <= t).length;
+  let headline, sub;
+  if (course.start_date && t < course.start_date) {
+    const d = daysBetween(t, course.start_date);
+    headline = "Starts in " + d + (d === 1 ? " day" : " days"); sub = "First session on " + fmtDate(course.start_date, true);
+  } else if (course.end_date && t > course.end_date) {
+    headline = "Course completed"; sub = "Ended " + fmtDate(course.end_date);
+  } else if (course.start_date) {
+    const week = Math.min(weeks, Math.floor(daysBetween(course.start_date, t) / 7) + 1);
+    headline = "Week " + week + " of " + weeks; sub = done + " of " + sessions.length + " sessions completed";
+  } else {
+    headline = done + " of " + sessions.length + " sessions completed"; sub = "";
+  }
+  return { headline, sub, pct: sessions.length ? Math.round((done / sessions.length) * 100) : 0 };
+}
+
+async function renderMyCourse(panel) {
+  const p = state.profile;
+  const [courses, lessons, mine, hosts] = await Promise.all([api.courses(), api.lessons(), api.mySubmissions(), api.hosts()]);
+  const course = courses.find((c) => c.id === p.course_id);
+  if (!course) {
+    return panel.replaceChildren(h("div", { class: "empty" }, h("p", { text: "You haven't been added to a course yet." }), h("p", { class: "hint" }, "The Parvaaz team will add you soon. Questions? Write to ", h("b", { text: CONTACT }), ".")));
+  }
+  const t = today(), weekAhead = addDays(t, 7);
+  const sessions = lessons.filter((l) => !l.course_id || l.course_id === course.id)
+    .sort((a, b) => (a.session_date || "").localeCompare(b.session_date || "") || a.position - b.position);
+  const completed = sessions.filter((l) => !l.session_date || l.session_date <= t);
+  const nextWeek = sessions.filter((l) => l.session_date && l.session_date > t && l.session_date <= weekAhead);
+  const later = sessions.filter((l) => l.session_date && l.session_date > weekAhead);
+  const byLesson = Object.fromEntries(mine.map((s) => [s.lesson_id, s]));
+  const stage = courseStage(course, sessions);
+  const instructors = hosts.filter((x) => x.role === "instructor").map((x) => x.full_name).filter(Boolean);
+  const hwOpen = completed.filter((l) => l.homework && !byLesson[l.id]).length;
+
+  const facts = h("dl", { class: "facts" });
+  const fact = (k, v) => { if (v) facts.append(h("dt", { text: k }), h("dd", { text: v })); };
+  fact("Format", FORMAT_LABEL[course.format]);
+  fact("Cohort", course.cohort);
+  fact("Dates", course.start_date ? fmtDate(course.start_date) + (course.end_date ? " to " + fmtDate(course.end_date) : "") : "");
+  fact("Where", course.location);
+  fact(instructors.length > 1 ? "Instructors" : "Instructor", instructors.join(", "));
+
+  const cards = [];
+  for (const l of completed.slice().reverse()) cards.push(await studentLesson(l, byLesson[l.id]));
+
+  panel.replaceChildren(
+    takeFlash(),
+    h("section", { class: "course-card", "aria-label": "Your course" },
+      h("div", {}, h("span", { class: "hint", text: "You're enrolled in" }), h("h2", { text: course.name }), course.description ? h("p", { class: "pre", text: course.description }) : "", facts),
+      h("div", { class: "stage" },
+        h("span", { class: "hint", text: "Where you are" }),
+        h("p", { class: "big", text: stage.headline }),
+        h("div", { class: "bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(stage.pct), "aria-label": "Sessions completed" }, h("span", { style: "width:" + stage.pct + "%" })),
+        stage.sub ? h("p", { class: "hint", text: stage.sub }) : "",
+        hwOpen ? h("p", {}, h("span", { class: "chip warn", text: hwOpen + " homework to submit" })) : h("p", {}, h("span", { class: "chip ok", text: "Homework up to date" })))),
+    h("h2", { class: "section-title", text: "Coming up next week" }),
+    nextWeek.length ? h("div", { class: "next-list" }, nextWeek.map((l) => h("article", { class: "next-item" },
+      h("span", { class: "when", text: fmtDate(l.session_date, true) + " · Session " + l.position }),
+      h("h3", { style: "font-size:1.05rem", text: l.title }),
+      l.preview ? h("p", { class: "pre", text: l.preview }) : h("p", { class: "hint", text: "Your instructor will share a preview soon." }))))
+      : h("p", { class: "empty", text: "No sessions in the next 7 days." }),
+    h("h2", { class: "section-title", text: "Completed sessions" }),
+    cards.length ? h("div", {}, cards) : h("p", { class: "empty", text: "Lesson plans appear here after each session." }),
+    later.length ? h("p", { class: "hint", style: "margin-top:12px", text: later.length + " more session" + (later.length > 1 ? "s" : "") + " later in the course." }) : "");
+}
+
+async function fileButton(bucket, path, name) {
+  return h("button", { type: "button", class: "btn ghost small", text: "Open " + (name || "file"), onclick: async (e) => {
+    const b = e.currentTarget; busy(b, true);
+    // Open the tab during the click so pop-up blockers allow it, then point it at the short-lived link
+    const tab = window.open("", "_blank");
+    try { const url = await api.fileUrl(bucket, path); if (tab) { tab.opener = null; tab.location.href = url; } else location.href = url; }
+    catch (err) { if (tab) tab.close(); b.after(msg("bad", errText(err))); }
+    busy(b, false);
+  } });
+}
+
+async function studentLesson(l, sub) {
+  const fb = sub && oneOf(sub.feedback);
+  const overdue = !sub && l.homework && l.due_date && l.due_date < today();
+  const status = !l.homework ? h("span", { class: "chip role", text: "No homework" })
+    : fb ? h("span", { class: "chip ok", text: "Feedback received" })
+    : sub ? h("span", { class: "chip ok", text: "Submitted" })
+    : overdue ? h("span", { class: "chip bad", text: "Overdue" })
+    : h("span", { class: "chip warn", text: "To do" });
+  const body = h("div", { class: "body" });
+  if (l.plan) body.append(h("div", { class: "block" }, h("h4", { text: "Lesson plan" }), h("p", { class: "pre", text: l.plan })));
+  if (l.attachment_path) body.append(h("div", { class: "block" }, h("h4", { text: "Session materials" }), await fileButton("lesson-files", l.attachment_path, l.attachment_name)));
+  if (l.homework) {
+    body.append(h("div", { class: "block" }, h("h4", { text: "Homework" + (l.due_date ? " · due " + fmtDate(l.due_date) : "") }), h("p", { class: "pre", text: l.homework })));
+    if (fb) body.append(h("div", { class: "feedback" }, h("h4", { class: "block", text: "Feedback from your instructor" + (fb.grade ? " · " + fb.grade : "") }), h("p", { class: "pre", text: fb.comment || "No comment." })));
+    body.append(await submissionForm(l, sub));
+  }
+  return h("details", { class: "lesson" },
+    h("summary", {}, h("div", {}, h("h3", { text: "Session " + l.position + ". " + l.title }), h("span", { class: "hint", text: (l.session_date ? fmtDate(l.session_date, true) : "") + (l.homework && l.due_date ? " · homework due " + fmtDate(l.due_date) : "") })), status),
+    body);
+}
+
+async function submissionForm(l, sub) {
+  const id = "l-" + l.id;
+  const answer = h("textarea", { id: id + "-answer", placeholder: "Write your answer, or describe what you built." });
+  answer.value = sub?.answer || "";
+  const link = h("input", { type: "url", id: id + "-link", placeholder: "https://your-project.example" });
+  link.value = sub?.link || "";
+  const file = h("input", { type: "file", id: id + "-file", accept: ".pdf,.png,.jpg,.jpeg,.webp,.mp4,.csv,.txt,.md,.json" });
+  const out = h("div");
+  const label = sub ? "Update submission" : "Submit homework";
+  const btn = h("button", { type: "submit", class: "btn", text: label });
+  const prev = [];
+  if (sub) {
+    prev.push(h("p", { class: "hint", text: "Submitted " + fmtTime(sub.submitted_at) + (sub.updated_at !== sub.submitted_at ? " · last updated " + fmtTime(sub.updated_at) : "") }));
+    if (sub.file_path) prev.push(h("div", { class: "row" }, h("span", { class: "hint", text: "Attached:" }), await fileButton("homework-files", sub.file_path, sub.file_name)));
+  }
+  return h("form", { class: "block stack", onsubmit: async (e) => {
+    e.preventDefault();
+    const a = answer.value.trim(), u = link.value.trim(), f = file.files[0];
+    if (!a && !u && !f && !sub?.file_path) { out.replaceChildren(msg("bad", "Add an answer, a link or a file before submitting.")); return; }
+    if (u && !safeHref(u)) { out.replaceChildren(msg("bad", "The link must start with http:// or https://.")); return; }
+    if (f && f.size > 20 * 1024 * 1024) { out.replaceChildren(msg("bad", "That file is over 20 MB. Share a link to it instead.")); return; }
+    busy(btn, true, "Submitting…");
+    try { await api.submit(l.id, a, u, f, sub); state.flash = "Homework submitted for " + l.title + "."; renderShell(); }
+    catch (err) { out.replaceChildren(msg("bad", errText(err))); busy(btn, false, label); }
+  } },
+    h("h4", { text: sub ? "Your submission" : "Submit your homework" }),
+    ...prev,
+    h("label", { for: id + "-answer" }, "Answer", answer),
+    h("div", { class: "grid2" },
+      h("label", { for: id + "-link" }, "Link (optional)", link),
+      h("label", { for: id + "-file" }, sub?.file_path ? "Replace file (optional)" : "File (optional, up to 20 MB)", file)),
+    h("div", { class: "row" }, btn), out);
+}
+
+// ---------------------------------------------------------------------------
+// Student: mentors and office-hour booking
+// ---------------------------------------------------------------------------
+async function renderBookOfficeHours(panel) {
+  const [hosts, open, mine] = await Promise.all([api.hosts(), api.openSlots(), api.myBookings()]);
+  // Everyone offering time: mentors and instructors, plus anyone else with open slots
+  const people = new Map(hosts.map((x) => [x.id, x]));
+  for (const o of open) if (o.host && !people.has(o.host.id)) people.set(o.host.id, o.host);
+  const order = { mentor: 0, instructor: 1, admin: 2 };
+  const list = [...people.values()].sort((a, b) => (order[a.role] ?? 3) - (order[b.role] ?? 3) || (a.full_name || "").localeCompare(b.full_name || ""));
+
+  const myList = mine.map((o) => {
+    const href = safeHref(o.meeting_link);
+    return h("div", { class: "mine" },
+      h("div", { class: "sub-head" }, h("b", { text: fmtDay(o.starts_at) + ", " + fmtClock(o.starts_at) + " · " + o.minutes + " min" }), h("span", { class: "chip ok", text: "Booked" })),
+      h("p", {}, "With ", h("b", { text: o.host?.full_name || "your mentor" }), o.host?.headline ? h("span", { class: "hint", text: " · " + o.host.headline }) : ""),
+      o.topic ? h("p", { class: "hint", text: "Topic: " + o.topic }) : "",
+      h("div", { class: "row" },
+        href ? h("a", { class: "btn small", href, target: "_blank", rel: "noopener noreferrer", text: "Join meeting ↗" }) : h("span", { class: "hint", text: "Meeting details will be shared by your host." }),
+        calendarButtons(o, "Parvaaz office hour with " + (o.host?.full_name || "your mentor"), o.topic ? "Topic: " + o.topic : ""),
+        confirmButton("Cancel booking", async () => {
+          try { await api.cancelBooking(o.id); state.flash = "Booking cancelled."; renderShell(); }
+          catch (err) { panel.prepend(msg("bad", errText(err))); }
+        }, "Cancelling…")));
+  });
+
+  const cards = list.map((p) => {
+    const slots = open.filter((o) => o.host_id === p.id);
+    const days = new Map();
+    for (const o of slots) { const k = fmtDay(o.starts_at); if (!days.has(k)) days.set(k, []); days.get(k).push(o); }
+    const area = h("div", { class: "booking", hidden: true });
+    const dayBlocks = [...days.entries()].slice(0, 5).map(([day, os]) => h("div", { class: "day" }, h("b", { text: day }),
+      h("div", { class: "row" }, os.map((o) => h("button", { type: "button", class: "btn slot", "aria-pressed": "false", text: fmtClock(o.starts_at), onclick: (e) => {
+        card.querySelectorAll(".btn.slot").forEach((b) => b.setAttribute("aria-pressed", "false"));
+        e.currentTarget.setAttribute("aria-pressed", "true");
+        openBooking(area, p, o);
+      } })))));
+    const card = h("article", { class: "host" },
+      h("div", { class: "host-head" }, h("span", { class: "avatar", "aria-hidden": "true", text: initials(p.full_name) }),
+        h("div", {}, h("h3", { text: p.full_name || "Mentor" }), h("span", { class: "hint" }, h("span", { class: "chip role", text: ROLE_LABEL[p.role] || "Mentor" }), p.headline ? " · " + p.headline : ""))),
+      p.bio ? h("p", { class: "pre hint", text: p.bio }) : "",
+      slots.length ? h("div", { class: "stack" }, h("span", { class: "hint", text: "Pick a 30-minute slot:" }), dayBlocks) : h("p", { class: "hint", text: "No open slots right now. Check back later." }),
+      area);
+    return card;
+  });
+
+  panel.replaceChildren(
+    takeFlash(),
+    h("h2", { class: "section-title", text: "My bookings" }),
+    myList.length ? h("div", {}, myList) : h("p", { class: "empty", text: "You have no upcoming office hours. Book a slot below." }),
+    h("h2", { class: "section-title", text: "Mentors and instructors" }),
+    h("p", { class: "hint", style: "margin:-4px 0 14px", text: "Book a 30-minute conversation about your product, your customers or your code. You can hold up to 3 upcoming bookings." }),
+    list.length ? h("div", { class: "hosts" }, cards) : h("p", { class: "empty", text: "Mentors will appear here once the Parvaaz team adds them." }));
+}
+
+function openBooking(area, host, slot) {
+  const topic = h("textarea", { class: "short", id: "topic-" + slot.id, placeholder: "What would you like to discuss? (optional)" });
+  const out = h("div");
+  const btn = h("button", { type: "submit", class: "btn small", text: "Confirm booking" });
+  area.hidden = false;
+  area.replaceChildren(h("form", { class: "stack", onsubmit: async (e) => {
+    e.preventDefault();
+    busy(btn, true, "Booking…");
+    try { await api.book(slot.id, topic.value.trim()); state.flash = "Booked: " + fmtDay(slot.starts_at) + ", " + fmtClock(slot.starts_at) + " with " + (host.full_name || "your mentor") + "."; renderShell(); }
+    catch (err) { out.replaceChildren(msg("bad", errText(err))); busy(btn, false, "Confirm booking"); }
+  } },
+    h("b", { text: fmtDay(slot.starts_at) + ", " + fmtClock(slot.starts_at) + " · " + slot.minutes + " minutes with " + (host.full_name || "your mentor") }),
+    h("label", { for: "topic-" + slot.id }, "Topic", topic),
+    h("div", { class: "row" }, btn, h("button", { type: "button", class: "btn ghost small", text: "Cancel", onclick: () => { area.hidden = true; area.parentElement.querySelectorAll(".btn.slot").forEach((b) => b.setAttribute("aria-pressed", "false")); } })),
+    out));
+  topic.focus();
+}
+
+// ---------------------------------------------------------------------------
+// Mentors, instructors, admins: offer office hours
+// ---------------------------------------------------------------------------
+async function renderHostOfficeHours(panel) {
+  const isAdmin = state.profile.role === "admin";
+  const [mine, all] = await Promise.all([api.mySlots(), isAdmin ? api.allSlots() : Promise.resolve([])]);
+  const date = h("input", { type: "date", id: "oh-date", min: today(), required: true });
+  const from = h("input", { type: "time", id: "oh-from", value: "15:00", step: 1800, required: true });
+  const to = h("input", { type: "time", id: "oh-to", value: "16:00", step: 1800, required: true });
+  const link = h("input", { type: "url", id: "oh-link", placeholder: "https://meet.google.com/... or Zoom link" });
+  link.value = state.profile.meeting_link || mine.at(-1)?.meeting_link || "";
+  const out = h("div");
+  const btn = h("button", { type: "submit", class: "btn", text: "Add 30-minute slots" });
+  const form = h("form", { class: "card stack", onsubmit: async (e) => {
+    e.preventDefault();
+    if (!date.value || !from.value || !to.value) { out.replaceChildren(msg("bad", "Choose a date and a start and end time.")); return; }
+    if (link.value.trim() && !safeHref(link.value.trim())) { out.replaceChildren(msg("bad", "The meeting link must start with http:// or https://.")); return; }
+    const start = new Date(date.value + "T" + from.value), end = new Date(date.value + "T" + to.value);
+    const rows = [];
+    for (let s = new Date(start); s.getTime() + 30 * 60e3 <= end.getTime(); s = new Date(s.getTime() + 30 * 60e3)) rows.push({ starts_at: s.toISOString(), minutes: 30, meeting_link: link.value.trim() });
+    if (!rows.length) { out.replaceChildren(msg("bad", "The end time must be at least 30 minutes after the start time.")); return; }
+    if (start.getTime() <= Date.now()) { out.replaceChildren(msg("bad", "Pick a time in the future.")); return; }
+    busy(btn, true, "Adding…");
+    try {
+      await api.addSlots(rows);
+      // Remember the link as this host's default so the next window is prefilled
+      const l = link.value.trim();
+      if (l && l !== state.profile.meeting_link) { await api.saveProfile({ meeting_link: l }); state.profile.meeting_link = l; }
+      state.flash = "Added " + rows.length + " slot" + (rows.length > 1 ? "s" : "") + " on " + fmtDate(date.value, true) + "."; renderShell();
+    }
+    catch (err) { out.replaceChildren(msg("bad", /duplicate|unique/i.test(errText(err)) ? "You already have a slot at one of those times." : errText(err))); busy(btn, false, "Add 30-minute slots"); }
+  } },
+    h("h2", { style: "font-size:1.1rem", text: "Add your availability" }),
+    h("p", { class: "hint", text: "Pick a time window. It's split into 30-minute slots that students can book." }),
+    h("div", { class: "grid3" }, h("label", { for: "oh-date" }, "Date", date), h("label", { for: "oh-from" }, "From", from), h("label", { for: "oh-to" }, "To", to)),
+    h("label", { for: "oh-link" }, "Meeting link (saved as your default; students see it after booking)", link),
+    state.profile.meeting_link ? "" : h("p", { class: "hint", text: "Tip: set a standing Google Meet or Zoom link in My profile and it fills in here automatically." }),
+    h("div", { class: "row" }, btn), out);
+
+  const slotRow = (o, showHost) => h("tr", {},
+    showHost ? h("td", { text: o.host?.full_name || "" }) : "",
+    h("td", { text: fmtDay(o.starts_at) + ", " + fmtClock(o.starts_at) }),
+    h("td", {}, o.booked_by ? h("span", { class: "chip ok", text: "Booked" }) : h("span", { class: "chip role", text: "Open" })),
+    h("td", {}, o.booker ? h("div", {}, h("b", { text: o.booker.full_name || o.booker.email || "Student" }), o.booker.email ? h("div", { class: "hint", text: o.booker.email }) : "", o.topic ? h("div", { class: "hint", text: "Topic: " + o.topic }) : "") : "—"),
+    h("td", {}, h("div", { class: "row" },
+      !showHost && o.booked_by ? calendarButtons(o, "Parvaaz office hour with " + (o.booker?.full_name || "a student"), o.topic ? "Topic: " + o.topic : "") : "",
+      (!showHost || isAdmin) ? confirmButton(o.booked_by ? "Remove (cancels booking)" : "Remove", async () => {
+        try { await api.deleteSlot(o.id); state.flash = "Slot removed."; renderShell(); } catch (err) { panel.prepend(msg("bad", errText(err))); }
+      }, "Removing…") : "")));
+  const table = (rows, showHost) => h("div", { class: "table-wrap" }, h("table", {},
+    h("thead", {}, h("tr", {}, [showHost ? "Host" : null, "When", "Status", "Student", ""].filter((x) => x !== null).map((x) => h("th", { text: x })))),
+    h("tbody", {}, rows.map((o) => slotRow(o, showHost)))));
+  const booked = mine.filter((o) => o.booked_by).length;
+
+  panel.replaceChildren(
+    takeFlash(),
+    form,
+    h("h2", { class: "section-title", text: "Your upcoming slots" }),
+    h("p", { class: "hint", style: "margin:-4px 0 12px", text: mine.length ? booked + " of " + mine.length + " booked" : "" }),
+    mine.length ? table(mine, false) : h("p", { class: "empty", text: "No upcoming slots. Add your availability above." }),
+    isAdmin ? h("h2", { class: "section-title", text: "All office hours" }) : "",
+    isAdmin ? (all.length ? table(all, true) : h("p", { class: "empty", text: "Nobody has offered office hours yet." })) : "");
+}
+
+async function renderMyProfile(panel) {
+  const p = state.profile;
+  const name = h("input", { type: "text", id: "pf-name", value: p.full_name, required: true });
+  const headline = h("input", { type: "text", id: "pf-head", value: p.headline || "", placeholder: "e.g. Startup founder, Software engineer" });
+  const bio = h("textarea", { id: "pf-bio", placeholder: "What can students ask you about?" }); bio.value = p.bio || "";
+  const link = h("input", { type: "url", id: "pf-link", value: p.meeting_link || "", placeholder: "https://meet.google.com/abc-defg-hij or your Zoom room link" });
+  const out = h("div");
+  const btn = h("button", { type: "submit", class: "btn", text: "Save profile" });
+  panel.replaceChildren(h("form", { class: "card stack", style: "max-width:640px", onsubmit: async (e) => {
+    e.preventDefault();
+    if (!name.value.trim()) { out.replaceChildren(msg("bad", "Your name can't be empty.")); return; }
+    if (link.value.trim() && !safeHref(link.value.trim())) { out.replaceChildren(msg("bad", "The meeting link must start with http:// or https://.")); return; }
+    busy(btn, true, "Saving…");
+    try {
+      const fields = { full_name: name.value.trim(), headline: headline.value.trim(), bio: bio.value.trim(), meeting_link: link.value.trim() };
+      await api.saveProfile(fields); Object.assign(state.profile, fields); out.replaceChildren(msg("ok", "Profile saved. Students see this on the Office hours page."));
+    } catch (err) { out.replaceChildren(msg("bad", errText(err))); }
+    busy(btn, false, "Save profile");
+  } },
+    h("h2", { style: "font-size:1.1rem", text: "How students see you" }),
+    h("label", { for: "pf-name" }, "Full name", name),
+    h("label", { for: "pf-head" }, "Headline", headline),
+    h("label", { for: "pf-bio" }, "About you", bio),
+    h("label", { for: "pf-link" }, "Office-hours meeting link", link,
+      h("span", { class: "hint", text: "One link you reuse for every office hour. Google Meet: create a recurring \"Office hours\" event in Google Calendar with Meet turned on and copy its link. Zoom: copy your Personal Meeting Room link and switch on the waiting room." })),
+    h("div", { class: "row" }, btn), out));
+}
+
+// ---------------------------------------------------------------------------
+// Instructors and admins: review homework and give feedback
+// ---------------------------------------------------------------------------
+async function renderReview(panel) {
+  const [lessons, people, courses] = await Promise.all([api.lessons(), api.people(), api.courses()]);
+  const withHw = lessons.filter((l) => l.homework);
+  if (!withHw.length) return panel.replaceChildren(h("p", { class: "empty", text: "No sessions with homework yet. Add one in the Sessions tab." }));
+  if (!withHw.find((l) => l.id === state.reviewLesson)) state.reviewLesson = withHw[0].id;
+  const lesson = withHw.find((l) => l.id === state.reviewLesson);
+  const cById = Object.fromEntries(courses.map((c) => [c.id, c]));
+  const pick = h("select", { id: "review-lesson", onchange: () => { state.reviewLesson = pick.value; renderReview(panel); } },
+    withHw.map((l) => h("option", { value: l.id, selected: l.id === lesson.id, text: courseName(cById[l.course_id]) + " · Session " + l.position + ". " + l.title })));
+  const subs = await api.lessonSubmissions(lesson.id);
+  const byStudent = Object.fromEntries(subs.map((s) => [s.student_id, s]));
+  const students = people.filter((p) => p.role === "student" && (!lesson.course_id || p.course_id === lesson.course_id));
+  const pending = subs.filter((s) => !oneOf(s.feedback)).length;
+  const list = [];
+  for (const st of students) {
+    const s = byStudent[st.id];
+    list.push(s ? await reviewCard(st, s) : h("div", { class: "sub" }, h("div", { class: "sub-head" }, h("b", { text: st.full_name || st.email }), h("span", { class: "chip warn", text: "Not submitted" }))));
+  }
+  panel.replaceChildren(
+    h("div", { class: "row", style: "margin-bottom:8px" }, h("label", { for: "review-lesson", style: "flex:1;min-width:240px" }, "Session", pick)),
+    h("p", { class: "hint", style: "margin-bottom:16px", text: subs.length + " of " + students.length + " students submitted · " + pending + " waiting for feedback" }),
+    list.length ? h("div", {}, list) : h("p", { class: "empty", text: "No approved students in this course yet." }));
+}
+
+async function reviewCard(st, s) {
+  const fb = oneOf(s.feedback);
+  const id = "fb-" + s.id;
+  const comment = h("textarea", { id: id + "-c", placeholder: "What went well, and what to improve." });
+  comment.value = fb?.comment || "";
+  const grade = h("input", { type: "text", id: id + "-g", placeholder: "e.g. Complete, A, 8/10" });
+  grade.value = fb?.grade || "";
+  const out = h("div");
+  const btn = h("button", { type: "submit", class: "btn small", text: fb ? "Update feedback" : "Save feedback" });
+  const href = s.link && safeHref(s.link);
+  return h("div", { class: "sub" },
+    h("div", { class: "sub-head" }, h("b", { text: st.full_name || st.email }),
+      h("span", {}, fb ? h("span", { class: "chip ok", text: "Feedback given" }) : h("span", { class: "chip warn", text: "Needs feedback" }), " ", h("span", { class: "hint", text: "Submitted " + fmtTime(s.updated_at) }))),
+    s.answer ? h("p", { class: "pre", text: s.answer }) : h("p", { class: "hint", text: "No written answer." }),
+    (href || s.file_path) ? h("div", { class: "row" },
+      href ? h("a", { href, target: "_blank", rel: "noopener noreferrer", text: "Open submitted link ↗" }) : "",
+      s.file_path ? await fileButton("homework-files", s.file_path, s.file_name) : "") : "",
+    h("form", { class: "stack", onsubmit: async (e) => {
+      e.preventDefault();
+      if (!comment.value.trim() && !grade.value.trim()) { out.replaceChildren(msg("bad", "Write a comment or a grade first.")); return; }
+      busy(btn, true, "Saving…");
+      try { await api.saveFeedback(s.id, comment.value.trim(), grade.value.trim()); out.replaceChildren(msg("ok", "Feedback saved. The student can see it now.")); btn.textContent = "Update feedback"; }
+      catch (err) { out.replaceChildren(msg("bad", errText(err))); }
+      btn.disabled = false;
+    } },
+      h("div", { class: "grid2" }, h("label", { for: id + "-c", style: "grid-column:1/-1" }, "Feedback", comment), h("label", { for: id + "-g" }, "Grade (optional)", grade)),
+      h("div", { class: "row" }, btn), out));
+}
+
+// ---------------------------------------------------------------------------
+// Instructors and admins: sessions (lesson plans, previews, homework)
+// ---------------------------------------------------------------------------
+async function renderManageSessions(panel, editing) {
+  const [lessons, courses] = await Promise.all([api.lessons(), api.courses()]);
+  const cById = Object.fromEntries(courses.map((c) => [c.id, c]));
+  const l = editing || { course_id: courses[0]?.id || "", position: (lessons.at(-1)?.position || 0) + 1, title: "", session_date: "", preview: "", plan: "", homework: "", due_date: "" };
+  const f = (id) => "lf-" + id;
+  const course = h("select", { id: f("course") }, h("option", { value: "", text: "All courses" }), courses.map((c) => h("option", { value: c.id, selected: c.id === l.course_id, text: courseName(c) })));
+  const title = h("input", { type: "text", id: f("title"), required: true, value: l.title });
+  const position = h("input", { type: "number", id: f("pos"), min: 1, value: l.position });
+  const sdate = h("input", { type: "date", id: f("sdate"), value: l.session_date || "" });
+  const due = h("input", { type: "date", id: f("due"), value: l.due_date || "" });
+  const preview = h("textarea", { class: "short", id: f("preview"), placeholder: "A short teaser students see the week before this session." }); preview.value = l.preview || "";
+  const plan = h("textarea", { id: f("plan"), placeholder: "Session outline, activities, readings. Students see this after the session." }); plan.value = l.plan || "";
+  const homework = h("textarea", { class: "short", id: f("hw"), placeholder: "What students should do and hand in. Leave empty if there's no homework." }); homework.value = l.homework || "";
+  const file = h("input", { type: "file", id: f("file"), accept: ".pdf,.png,.jpg,.jpeg,.webp,.mp4,.pptx,.docx,.csv,.txt,.md" });
+  const out = h("div");
+  const label = l.id ? "Save changes" : "Add session";
+  const btn = h("button", { type: "submit", class: "btn", text: label });
+  const form = h("form", { class: "card stack", onsubmit: async (e) => {
+    e.preventDefault();
+    if (!title.value.trim()) { out.replaceChildren(msg("bad", "Give the session a title.")); return; }
+    const fl = file.files[0];
+    if (fl && fl.size > 20 * 1024 * 1024) { out.replaceChildren(msg("bad", "That file is over 20 MB. Link to it in the lesson plan instead.")); return; }
+    busy(btn, true, "Saving…");
+    try {
+      await api.saveLesson({ ...l, course_id: course.value, title: title.value.trim(), position: Number(position.value) || 1, session_date: sdate.value, due_date: due.value, preview: preview.value.trim(), plan: plan.value.trim(), homework: homework.value.trim() }, fl);
+      state.flash = (l.id ? "Saved " : "Added ") + title.value.trim() + ".";
+      await renderManageSessions(panel);
+    } catch (err) { out.replaceChildren(msg("bad", errText(err))); busy(btn, false, label); }
+  } },
+    h("h2", { style: "font-size:1.15rem", text: l.id ? "Edit session" : "Add a session" }),
+    h("div", { class: "grid2" },
+      h("label", { for: f("title"), style: "grid-column:1/-1" }, "Title", title),
+      h("label", { for: f("course") }, "Course", course),
+      h("label", { for: f("pos") }, "Session number", position),
+      h("label", { for: f("sdate") }, "Session date", sdate),
+      h("label", { for: f("due") }, "Homework due date", due)),
+    h("label", { for: f("preview") }, "Next-week preview", preview),
+    h("label", { for: f("plan") }, "Lesson plan", plan),
+    h("label", { for: f("hw") }, "Homework", homework),
+    h("label", { for: f("file") }, l.attachment_name ? "Replace materials (now: " + l.attachment_name + ")" : "Session materials (optional, up to 20 MB)", file),
+    h("p", { class: "hint", text: "Students see the preview in the 7 days before the session date, and the lesson plan, materials and homework from the session date onwards." }),
+    h("div", { class: "row" }, btn, l.id ? h("button", { type: "button", class: "btn ghost", text: "Cancel", onclick: () => renderManageSessions(panel) }) : ""),
+    out);
+  const t = today();
+  const sorted = lessons.slice().sort((a, b) => (a.course_id || "").localeCompare(b.course_id || "") || a.position - b.position);
+  const rows = sorted.map((x) => h("tr", {},
+    h("td", { text: courseName(cById[x.course_id]) }),
+    h("td", { text: String(x.position) }),
+    h("td", {}, h("b", { text: x.title }), x.attachment_name ? h("div", { class: "hint", text: "Materials: " + x.attachment_name }) : ""),
+    h("td", {}, x.session_date ? fmtDate(x.session_date) : "—", " ",
+      !x.session_date || x.session_date <= t ? h("span", { class: "chip ok", text: "Done" }) : x.session_date <= addDays(t, 7) ? h("span", { class: "chip next", text: "Next week" }) : h("span", { class: "chip role", text: "Later" })),
+    h("td", { text: x.homework ? (x.due_date ? "Due " + fmtDate(x.due_date) : "Yes") : "—" }),
+    h("td", {}, h("div", { class: "row" },
+      h("button", { type: "button", class: "btn ghost small", text: "Edit", onclick: () => { renderManageSessions(panel, x); window.scrollTo({ top: 0, behavior: "smooth" }); } }),
+      confirmButton("Delete", async () => { try { await api.deleteLesson(x); state.flash = "Deleted " + x.title + "."; await renderManageSessions(panel); } catch (err) { panel.prepend(msg("bad", errText(err))); } })))));
+  panel.replaceChildren(takeFlash(), form, h("h2", { class: "section-title", text: "All sessions" }),
+    lessons.length ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Course", "#", "Session", "Date", "Homework", ""].map((x) => h("th", { text: x })))), h("tbody", {}, rows)))
+      : h("p", { class: "empty", text: "No sessions yet. Add the first one above." }));
+}
+
+// ---------------------------------------------------------------------------
+// Admins: overview, courses, people and roles
+// ---------------------------------------------------------------------------
+async function renderOverview(panel) {
+  const [people, lessons, subs, slots, courses] = await Promise.all([api.people(), api.lessons(), api.allSubmissions(), api.allSlots(), api.courses()]);
+  const count = (r) => people.filter((p) => p.role === r).length;
+  const waiting = subs.filter((s) => !oneOf(s.feedback)).length;
+  const noCourse = people.filter((p) => p.role === "student" && !p.course_id).length;
+  const booked = slots.filter((o) => o.booked_by).length;
+  const goPeople = h("button", { type: "button", class: "btn small", text: "Open People and roles", onclick: () => { state.tab = "people"; renderShell(); } });
+  panel.replaceChildren(
+    h("div", { class: "stats" },
+      [[count("student"), "students"], [count("mentor") + count("instructor"), "mentors and instructors"], [courses.length, "courses"], [lessons.length, "sessions"],
+       [waiting, "homework waiting for feedback"], [booked, "upcoming office hours booked"], [slots.length - booked, "open office-hour slots"], [count("pending"), "sign-ups awaiting approval"]]
+        .map(([n, t]) => h("div", { class: "stat" }, h("b", { text: String(n) }), h("span", { text: t })))),
+    count("pending") || noCourse ? h("div", { class: "msg info", style: "margin-top:16px;display:grid;gap:8px" },
+      count("pending") ? h("span", { text: count("pending") + " new sign-up" + (count("pending") > 1 ? "s are" : " is") + " waiting for approval." }) : "",
+      noCourse ? h("span", { text: noCourse + " student" + (noCourse > 1 ? "s haven't" : " hasn't") + " been added to a course." }) : "",
+      h("div", {}, goPeople)) : "",
+    h("div", { class: "card stack", style: "margin-top:20px" },
+      h("h2", { style: "font-size:1.1rem", text: "Who can do what" }),
+      h("div", { class: "table-wrap" }, h("table", {},
+        h("thead", {}, h("tr", {}, ["Role", "Can do"].map((t) => h("th", { text: t })))),
+        h("tbody", {},
+          [["Admin", "Everything instructors can, plus create courses, approve sign-ups, assign roles and courses, and see all office hours"],
+           ["Instructor", "Add sessions, previews and homework, read all submissions, give feedback, offer office hours"],
+           ["Mentor", "Offer office hours, see who booked them, and edit the profile students see"],
+           ["Student", "See their course and progress, completed lesson plans and next week's preview, submit homework, read feedback, book office hours"],
+           ["Awaiting approval", "Nothing yet: they see a waiting message until an admin approves them"]]
+            .map(([r, d]) => h("tr", {}, h("td", {}, h("b", { text: r })), h("td", { text: d }))))))));
+}
+
+async function renderCourses(panel, editing) {
+  const courses = await api.courses();
+  const c = editing || { name: "", format: "16-week", cohort: "", location: "", start_date: "", end_date: "", description: "" };
+  const f = (id) => "cf-" + id;
+  const format = h("select", { id: f("format") }, Object.entries(FORMAT_LABEL).map(([v, t]) => h("option", { value: v, selected: v === c.format, text: t })));
+  const name = h("input", { type: "text", id: f("name"), required: true, value: c.name, placeholder: "e.g. 16-week course" });
+  const cohort = h("input", { type: "text", id: f("cohort"), value: c.cohort, placeholder: "e.g. GNDEC, Spring 2027" });
+  const location = h("input", { type: "text", id: f("loc"), value: c.location, placeholder: "e.g. GNDEC, Ludhiana or Online" });
+  const start = h("input", { type: "date", id: f("start"), value: c.start_date || "" });
+  const end = h("input", { type: "date", id: f("end"), value: c.end_date || "" });
+  const desc = h("textarea", { class: "short", id: f("desc"), placeholder: "A short description students see on their course page." }); desc.value = c.description || "";
+  format.addEventListener("change", () => { if (!name.value.trim() || Object.values(FORMAT_LABEL).includes(name.value)) name.value = FORMAT_LABEL[format.value]; });
+  if (!c.id && !c.name) name.value = FORMAT_LABEL[c.format];
+  const out = h("div");
+  const label = c.id ? "Save changes" : "Add course";
+  const btn = h("button", { type: "submit", class: "btn", text: label });
+  const form = h("form", { class: "card stack", onsubmit: async (e) => {
+    e.preventDefault();
+    if (!name.value.trim()) { out.replaceChildren(msg("bad", "Give the course a name.")); return; }
+    if (start.value && end.value && end.value < start.value) { out.replaceChildren(msg("bad", "The end date must be after the start date.")); return; }
+    busy(btn, true, "Saving…");
+    try {
+      await api.saveCourse({ ...c, name: name.value.trim(), format: format.value, cohort: cohort.value.trim(), location: location.value.trim(), start_date: start.value, end_date: end.value, description: desc.value.trim() });
+      state.flash = (c.id ? "Saved " : "Added ") + name.value.trim() + "."; await renderCourses(panel);
+    } catch (err) { out.replaceChildren(msg("bad", errText(err))); busy(btn, false, label); }
+  } },
+    h("h2", { style: "font-size:1.15rem", text: c.id ? "Edit course" : "Add a course" }),
+    h("div", { class: "grid2" },
+      h("label", { for: f("format") }, "Format", format),
+      h("label", { for: f("name") }, "Name", name),
+      h("label", { for: f("cohort") }, "Cohort", cohort),
+      h("label", { for: f("loc") }, "Where", location),
+      h("label", { for: f("start") }, "Start date", start),
+      h("label", { for: f("end") }, "End date", end)),
+    h("label", { for: f("desc") }, "Description", desc),
+    h("div", { class: "row" }, btn, c.id ? h("button", { type: "button", class: "btn ghost", text: "Cancel", onclick: () => renderCourses(panel) }) : ""),
+    out);
+  const rows = courses.map((x) => h("tr", {},
+    h("td", {}, h("b", { text: x.name }), x.cohort ? h("div", { class: "hint", text: x.cohort }) : ""),
+    h("td", { text: FORMAT_LABEL[x.format] }),
+    h("td", { text: x.start_date ? fmtDate(x.start_date) + (x.end_date ? " to " + fmtDate(x.end_date) : "") : "—" }),
+    h("td", { text: x.location || "—" }),
+    h("td", {}, h("div", { class: "row" },
+      h("button", { type: "button", class: "btn ghost small", text: "Edit", onclick: () => { renderCourses(panel, x); window.scrollTo({ top: 0, behavior: "smooth" }); } }),
+      confirmButton("Delete", async () => { try { await api.deleteCourse(x); state.flash = "Deleted " + x.name + ". Its sessions were deleted too."; await renderCourses(panel); } catch (err) { panel.prepend(msg("bad", errText(err))); } })))));
+  panel.replaceChildren(takeFlash(), form, h("h2", { class: "section-title", text: "All courses" }),
+    courses.length ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Course", "Format", "Dates", "Where", ""].map((x) => h("th", { text: x })))), h("tbody", {}, rows)))
+      : h("p", { class: "empty", text: "No courses yet. Add the 16-week course and the 2-week crash course above." }),
+    h("p", { class: "hint", style: "margin-top:10px", text: "Deleting a course also deletes its sessions and the homework submitted for them." }));
+}
+
+async function renderPeople(panel) {
+  const [people, courses] = await Promise.all([api.people(), api.courses()]);
+  const order = { pending: 0, admin: 1, instructor: 2, mentor: 3, student: 4 };
+  people.sort((a, b) => order[a.role] - order[b.role] || (a.full_name || a.email).localeCompare(b.full_name || b.email));
+  const rows = people.map((p) => {
+    const who = p.full_name || p.email;
+    const role = h("select", { "aria-label": "Role for " + who }, Object.entries(ROLE_LABEL).map(([v, t]) => h("option", { value: v, selected: v === p.role, text: t })));
+    const course = h("select", { "aria-label": "Course for " + who }, h("option", { value: "", text: "No course" }), courses.map((c) => h("option", { value: c.id, selected: c.id === p.course_id, text: courseName(c) })));
+    const syncCourse = () => { course.disabled = role.value !== "student"; };
+    role.addEventListener("change", syncCourse); syncCourse();
+    const status = h("span", { class: "hint" });
+    const save = h("button", { type: "button", class: "btn small", text: "Save", onclick: async () => {
+      if (role.value === "student" && !course.value) { status.textContent = "Choose a course for this student."; return; }
+      busy(save, true, "Saving…");
+      try { await api.setAccess(p.id, role.value, role.value === "student" ? course.value : null); status.textContent = "Saved"; }
+      catch (err) { status.textContent = errText(err); }
+      busy(save, false, "Save");
+    } });
+    return h("tr", {},
+      h("td", {}, h("b", { text: p.full_name || "(no name yet)" }), h("div", { class: "hint", text: p.email }), p.role === "pending" ? h("span", { class: "chip warn", text: "New" }) : ""),
+      h("td", {}, role), h("td", {}, course), h("td", {}, h("div", { class: "row" }, save, status)));
+  });
+  panel.replaceChildren(
+    h("p", { class: "hint", style: "margin-bottom:14px", text: "Everyone who signs in appears here as Awaiting approval. Choose their role, and a course for students, then Save. Only admins see this tab." }),
+    h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Person", "Role", "Course (students)", ""].map((t) => h("th", { text: t })))), h("tbody", {}, rows))));
+}
+
+// ---------------------------------------------------------------------------
+// Start
+// ---------------------------------------------------------------------------
+if (api.demo) {
+  document.getElementById("demo-bar").hidden = false;
+  const roles = document.getElementById("demo-roles");
+  [["u-s1", "Preview as student"], ["u-m1", "Preview as mentor"], ["u-inst", "Preview as instructor"], ["u-admin", "Preview as admin"], ["u-p1", "New sign-up"], [null, "Signed out"]].forEach(([id, label]) =>
+    roles.append(h("button", { type: "button", class: "btn ghost small", text: label, onclick: () => { state.tab = null; state.flash = null; api.setUser(id); } })));
+}
+api.onAuth(() => route());
+route();
+</script>
+</body>
+</html>
