@@ -189,6 +189,21 @@ p { margin: 0; }
 footer { background: var(--footer); color: var(--footer-fg); font-size: .85rem; }
 footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-block: 28px 36px; }
 footer a { color: var(--on-dark-soft); }
+
+/* Phones: bigger tap areas for small links, and a fade that shows the menu scrolls sideways */
+@media (max-width: 760px) {
+  footer a, .side .links a, .member .txt a, .course a, .contact-row button {
+    display: inline-flex; align-items: center; min-height: 44px; padding-block: 8px;
+  }
+  .side .links { gap: 0; }
+  footer .wrap { gap: 4px 16px; }
+  .tabs .wrap { position: relative; }
+  .tabs .wrap::after {
+    content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 48px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--brand) 85%);
+  }
+  .tabs nav { padding-right: 40px; }
+}
 </style>
 <style>
 html, body { margin: 0; }
