@@ -191,8 +191,8 @@ const CFG = window.PARVAAZ_CONFIG || {};
 const CONNECTED = !!(CFG.supabaseUrl && !CFG.supabaseUrl.startsWith("PASTE") && CFG.supabaseAnonKey && window.supabase);
 const CONTACT = CFG.contactEmail || "parvaazincubator@gmail.com";
 const ROLE_LABEL = { admin: "Admin", instructor: "Instructor", mentor: "Mentor", student: "Student", pending: "Awaiting approval" };
-const FORMAT_LABEL = { "16-week": "16-week course", "2-week": "2-week crash course" };
-const FORMAT_WEEKS = { "16-week": 16, "2-week": 2 };
+// Course trajectories offered in the Cohorts form; "Other" lets an admin name a new one
+const TRAJECTORIES = [["16-week course", 16], ["2-week crash course", 2]];
 const HOSTS = ["mentor", "instructor", "admin"];
 
 // ---------------------------------------------------------------------------
@@ -232,7 +232,23 @@ function oneOf(x) { return Array.isArray(x) ? (x[0] || null) : (x || null); }
 function errText(e) { return (e && (e.message || e.error_description)) || "Something went wrong. Try again."; }
 function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = label; }
 function initials(name) { return (name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join(""); }
-function courseName(c) { return c ? c.name + (c.cohort ? " · " + c.cohort : "") : "All courses"; }
+function cohortLabel(c) { return c ? "Cohort " + (c.cohort_number ?? "–") : "No cohort"; }
+function courseName(c) { return c ? cohortLabel(c) + " · " + c.name : "All cohorts"; }
+function cohortStatus(c) {
+  const t = today();
+  if (c.start_date && t < c.start_date) return ["Upcoming", "next"];
+  if (c.end_date && t > c.end_date) return ["Finished", "role"];
+  return c.start_date ? ["Running", "ok"] : ["Dates not set", "warn"];
+}
+const byCohortNumber = (a, b) => (a.cohort_number ?? 1e9) - (b.cohort_number ?? 1e9);
+// The cohorts this person works on: every cohort for admins, assigned cohorts for instructors
+async function myCohorts() {
+  const [courses, assignments] = await Promise.all([api.courses(), api.assignments()]);
+  courses.sort(byCohortNumber);
+  if (state.profile.role === "admin") return courses;
+  const mine = new Set(assignments.filter((a) => a.instructor_id === state.profile.id).map((a) => a.course_id));
+  return courses.filter((c) => mine.has(c.id));
+}
 // A destructive button that asks for a second click instead of a browser dialog
 function confirmButton(label, onConfirm, doing) {
   let armed = false, timer;
@@ -257,7 +273,7 @@ function calendarButtons(slot, title, details) {
     + "&details=" + encodeURIComponent(body)
     + (link ? "&location=" + encodeURIComponent(link) : "");
   const esc = (s) => String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
-  const ics = () => ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Parvaaz AI Incubator//Portal//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+  const ics = () => ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Parvaaz AI Training Programme//Portal//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
     "BEGIN:VEVENT", "UID:" + slot.id + "@parvaaz-portal", "DTSTAMP:" + calStamp(new Date()), "DTSTART:" + calStamp(start), "DTEND:" + calStamp(end),
     "SUMMARY:" + esc(title), "DESCRIPTION:" + esc(body), link ? "LOCATION:" + esc(link) : "", link ? "URL:" + link : "",
     "BEGIN:VALARM", "TRIGGER:-PT15M", "ACTION:DISPLAY", "DESCRIPTION:" + esc(title), "END:VALARM",
@@ -292,9 +308,9 @@ function supabaseApi() {
     async me() { return ok(await sb.from("profiles").select("*").eq("id", uid).single()); },
     async saveProfile(fields) { ok(await sb.from("profiles").update(fields).eq("id", uid)); },
     // Courses
-    async courses() { return ok(await sb.from("courses").select("*").order("start_date", { nullsFirst: false })); },
+    async courses() { return ok(await sb.from("courses").select("*").order("cohort_number", { nullsFirst: false })); },
     async saveCourse(c) {
-      const row = { name: c.name, format: c.format, cohort: c.cohort, location: c.location, start_date: c.start_date || null, end_date: c.end_date || null, description: c.description };
+      const row = { cohort_number: c.cohort_number ?? null, name: c.name, weeks: c.weeks, cohort: c.cohort, location: c.location, start_date: c.start_date || null, end_date: c.end_date || null, description: c.description };
       if (c.id) ok(await sb.from("courses").update(row).eq("id", c.id)); else ok(await sb.from("courses").insert(row));
     },
     async deleteCourse(c) { ok(await sb.from("courses").delete().eq("id", c.id)); },
@@ -312,7 +328,18 @@ function supabaseApi() {
     },
     async deleteLesson(lesson) {
       ok(await sb.from("lessons").delete().eq("id", lesson.id));
-      if (lesson.attachment_path) await sb.storage.from("lesson-files").remove([lesson.attachment_path]);
+      // Copied sessions share their materials file, so only delete it when no other session uses it
+      if (lesson.attachment_path) {
+        const others = ok(await sb.from("lessons").select("id").eq("attachment_path", lesson.attachment_path).limit(1));
+        if (!others.length) await sb.storage.from("lesson-files").remove([lesson.attachment_path]);
+      }
+    },
+    async copySessions(fromId, toId, shiftDays) {
+      const src = ok(await sb.from("lessons").select("*").eq("course_id", fromId).order("position"));
+      const shift = (d) => (d ? addDays(d, shiftDays) : null);
+      const rows = src.map((l) => ({ course_id: toId, position: l.position, title: l.title, session_date: shift(l.session_date), preview: l.preview, plan: l.plan, homework: l.homework, due_date: shift(l.due_date), attachment_path: l.attachment_path, attachment_name: l.attachment_name }));
+      if (rows.length) ok(await sb.from("lessons").insert(rows));
+      return rows.length;
     },
     async fileUrl(bucket, path) { return ok(await sb.storage.from(bucket).createSignedUrl(path, 3600)).signedUrl; },
     // Homework
@@ -336,6 +363,17 @@ function supabaseApi() {
     async people() { return ok(await sb.from("profiles").select("*").order("created_at")); },
     async hosts() { return ok(await sb.from("profiles").select("id, full_name, role, headline, bio").in("role", ["mentor", "instructor"]).order("full_name")); },
     async setAccess(id, role, courseId) { ok(await sb.rpc("set_user_access", { target: id, new_role: role, new_course: courseId || null })); },
+    // Instructors assigned to cohorts
+    async assignments() { return ok(await sb.from("cohort_instructors").select("*")); },
+    async setInstructors(courseId, ids) {
+      ok(await sb.from("cohort_instructors").delete().eq("course_id", courseId));
+      if (ids.length) ok(await sb.from("cohort_instructors").insert(ids.map((id) => ({ course_id: courseId, instructor_id: id }))));
+    },
+    // Attrition
+    async statuses() { return ok(await sb.from("enrollment_status").select("*")); },
+    async setStatus(studentId, courseId, status, changedOn, reason) {
+      ok(await sb.from("enrollment_status").upsert({ student_id: studentId, course_id: courseId, status, changed_on: changedOn || null, reason, recorded_by: uid, updated_at: new Date().toISOString() }, { onConflict: "student_id,course_id" }));
+    },
     // Office hours
     async openSlots() { return ok(await sb.from("office_hours").select("*, " + HOST).is("booked_by", null).gt("starts_at", new Date().toISOString()).order("starts_at")); },
     async myBookings() { return ok(await sb.from("office_hours").select("*, " + HOST).eq("booked_by", uid).gt("starts_at", soon()).order("starts_at")); },
@@ -354,16 +392,29 @@ function demoApi() {
   const iso = (daysAgo) => new Date(now - daysAgo * 864e5).toISOString();
   const at = (dayOffset, hour, min) => { const d = new Date(addDays(t, dayOffset) + "T00:00:00"); d.setHours(hour, min || 0, 0, 0); return d.toISOString(); };
   const courses = [
-    { id: "c16", name: "16-week course", format: "16-week", cohort: "Example cohort, GNDEC 2026", location: "GNDEC, Ludhiana", start_date: addDays(t, -91), end_date: addDays(t, 21), description: "Example course description: build and deploy AI products for local businesses, and learn to find your first paying customers." },
-    { id: "c2", name: "2-week crash course", format: "2-week", cohort: "Example winter cohort", location: "Online", start_date: addDays(t, 30), end_date: addDays(t, 43), description: "Example course description: an intensive introduction to building with AI." },
+    { id: "c16", cohort_number: 1, name: "16-week course", weeks: 16, cohort: "Example: GNDEC, Aug 2026", location: "GNDEC, Ludhiana", start_date: addDays(t, -91), end_date: addDays(t, 21), description: "Example description: build and deploy AI products for local businesses, and learn to find your first paying customers." },
+    { id: "c2", cohort_number: 2, name: "2-week crash course", weeks: 2, cohort: "Example: December batch A", location: "GNDEC, Ludhiana", start_date: addDays(t, 30), end_date: addDays(t, 43), description: "Example description: an intensive introduction to building with AI." },
+    { id: "c3", cohort_number: 3, name: "16-week course", weeks: 16, cohort: "Example: partner college, Sep 2026", location: "Example partner college", start_date: addDays(t, -63), end_date: addDays(t, 49), description: "Example description: the 16-week course, running in parallel with Cohort 1." },
+    { id: "c4", cohort_number: 4, name: "2-week crash course", weeks: 2, cohort: "Example: December batch B", location: "Online", start_date: addDays(t, 30), end_date: addDays(t, 43), description: "Example description: the crash course, running in parallel with Cohort 2." },
+  ];
+  const assignments = [
+    { course_id: "c16", instructor_id: "u-inst" }, { course_id: "c3", instructor_id: "u-inst" },
+    { course_id: "c2", instructor_id: "u-inst2" }, { course_id: "c4", instructor_id: "u-inst2" }, { course_id: "c3", instructor_id: "u-inst2" },
+  ];
+  const statuses = [
+    { student_id: "u-s3", course_id: "c16", status: "dropped", changed_on: addDays(t, -30), reason: "Example reason: took up a full-time job", recorded_by: "u-admin", updated_at: iso(30) },
   ];
   const people = [
     { id: "u-admin", email: "admin@example.org", full_name: "Example admin", role: "admin", course_id: null, headline: "", bio: "", created_at: iso(30) },
     { id: "u-inst", email: "instructor@example.org", full_name: "Example instructor", role: "instructor", course_id: null, headline: "Lead instructor", bio: "Example bio: teaches product building with Claude Code.", created_at: iso(29) },
+    { id: "u-inst2", email: "instructor.two@example.org", full_name: "Example instructor two", role: "instructor", course_id: null, headline: "Instructor", bio: "Example bio: teaches entrepreneurship and field research.", created_at: iso(29) },
     { id: "u-m1", email: "mentor.one@example.org", full_name: "Example mentor one", role: "mentor", course_id: null, headline: "Startup founder", bio: "Example bio: can help with pricing, sales and finding first customers.", created_at: iso(28) },
     { id: "u-m2", email: "mentor.two@example.org", full_name: "Example mentor two", role: "mentor", course_id: null, headline: "Software engineer", bio: "Example bio: can help with deploying apps and WhatsApp integrations.", created_at: iso(27) },
     { id: "u-s1", email: "student.a@example.org", full_name: "Example student A", role: "student", course_id: "c16", headline: "", bio: "", created_at: iso(20) },
     { id: "u-s2", email: "student.b@example.org", full_name: "Example student B", role: "student", course_id: "c16", headline: "", bio: "", created_at: iso(19) },
+    { id: "u-s3", email: "student.c@example.org", full_name: "Example student C", role: "student", course_id: "c16", headline: "", bio: "", created_at: iso(19) },
+    { id: "u-s4", email: "student.d@example.org", full_name: "Example student D", role: "student", course_id: "c3", headline: "", bio: "", created_at: iso(18) },
+    { id: "u-s5", email: "student.e@example.org", full_name: "Example student E", role: "student", course_id: "c2", headline: "", bio: "", created_at: iso(5) },
     { id: "u-p1", email: "new.applicant@example.org", full_name: "Example new sign-up", role: "pending", course_id: null, headline: "", bio: "", created_at: iso(1) },
   ];
   const exampleLinks = { "u-inst": "https://meet.example.org/instructor", "u-m1": "https://meet.example.org/mentor-one", "u-m2": "https://zoom.example.org/mentor-two" };
@@ -419,6 +470,29 @@ function demoApi() {
       if (l.id) Object.assign(lessons.find((x) => x.id === l.id), row); else lessons.push({ ...row, id: "l" + Date.now() });
     },
     async deleteLesson(l) { lessons.splice(lessons.findIndex((x) => x.id === l.id), 1); },
+    async copySessions(fromId, toId, shiftDays) {
+      const shift = (d) => (d ? addDays(d, shiftDays) : null);
+      const src = lessons.filter((l) => l.course_id === fromId);
+      src.forEach((l, i) => lessons.push({ ...clone(l), id: "l" + Date.now() + i, course_id: toId, session_date: shift(l.session_date), due_date: shift(l.due_date) }));
+      return src.length;
+    },
+    async assignments() { return clone(assignments); },
+    async setInstructors(courseId, ids) {
+      for (let i = assignments.length - 1; i >= 0; i--) if (assignments[i].course_id === courseId) assignments.splice(i, 1);
+      ids.forEach((id) => assignments.push({ course_id: courseId, instructor_id: id }));
+    },
+    async statuses() {
+      // Like the database: instructors only see attrition in their own cohorts
+      const me = person(uid);
+      if (me.role === "admin") return clone(statuses);
+      const mine = assignments.filter((a) => a.instructor_id === uid).map((a) => a.course_id);
+      return clone(statuses.filter((s) => mine.includes(s.course_id)));
+    },
+    async setStatus(studentId, courseId, status, changedOn, reason) {
+      const row = { student_id: studentId, course_id: courseId, status, changed_on: changedOn || null, reason, recorded_by: uid, updated_at: new Date().toISOString() };
+      const s = statuses.find((x) => x.student_id === studentId && x.course_id === courseId);
+      if (s) Object.assign(s, row); else statuses.push(row);
+    },
     async fileUrl(_b, path) { return files[path] || "#"; },
     async mySubmissions() { return subs.filter((s) => s.student_id === uid).map(withFb); },
     async submit(lessonId, answer, link, file) {
@@ -462,8 +536,26 @@ function demoApi() {
   };
 }
 
+// A setup mistake (for example a wrong value in config.js) shows a clear message instead of "Loading" forever
+function setupProblem(text) {
+  mount(h("div", { class: "narrow" }, h("h1", { text: "The portal isn't set up correctly" }), msg("bad", text),
+    h("p", { class: "hint" }, "Check config.js, then upload the folder again. Questions? Write to ", h("b", { text: CONTACT }), ".")));
+}
+if (CONNECTED && !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(CFG.supabaseUrl.trim())) {
+  setupProblem("The Supabase Project URL in config.js looks wrong. It should look like https://abcdefgh.supabase.co, not a key.");
+  throw new Error("Invalid supabaseUrl in config.js");
+}
+if (CONNECTED && !/^(sb_publishable_|eyJ)/.test(CFG.supabaseAnonKey.trim())) {
+  setupProblem("The Supabase key in config.js looks wrong. Use the publishable key, which starts with sb_publishable_.");
+  throw new Error("Invalid supabaseAnonKey in config.js");
+}
+if (!window.supabase && CFG.supabaseUrl && !CFG.supabaseUrl.startsWith("PASTE")) {
+  setupProblem("The login service couldn't load. Check your internet connection and refresh the page.");
+  throw new Error("supabase-js failed to load");
+}
+window.addEventListener("unhandledrejection", (e) => { if ($app.querySelector(".loading")) setupProblem(errText(e.reason)); });
 const api = CONNECTED ? supabaseApi() : demoApi();
-const state = { profile: null, tab: null, reviewLesson: null, flash: null };
+const state = { profile: null, tab: null, reviewLesson: null, reviewCohort: null, sessionsCohort: null, rosterCohort: null, flash: null };
 
 // ---------------------------------------------------------------------------
 // Sign-in, first-time name, waiting for approval
@@ -540,7 +632,7 @@ function tabsFor(role) {
     course: { id: "course", label: "My course", render: renderMyCourse },
     book: { id: "book", label: "Office hours", render: renderBookOfficeHours },
     overview: { id: "overview", label: "Overview", render: renderOverview },
-    courses: { id: "courses", label: "Courses", render: renderCourses },
+    cohorts: { id: "cohorts", label: "Cohorts", render: renderCourses },
     review: { id: "review", label: "Homework and feedback", render: renderReview },
     sessions: { id: "sessions", label: "Sessions", render: renderManageSessions },
     host: { id: "host", label: "My office hours", render: renderHostOfficeHours },
@@ -550,7 +642,7 @@ function tabsFor(role) {
   if (role === "student") return [T.course, T.book];
   if (role === "mentor") return [T.host, T.profile];
   if (role === "instructor") return [T.review, T.sessions, T.host, T.profile];
-  return [T.overview, T.courses, T.review, T.sessions, T.host, T.people, T.profile];
+  return [T.overview, T.cohorts, T.review, T.sessions, T.host, T.people, T.profile];
 }
 
 function renderShell() {
@@ -558,7 +650,7 @@ function renderShell() {
   const tabs = tabsFor(p.role);
   const panel = h("div", { id: "panel" });
   const tabBar = h("div", { class: "tabs", role: "tablist" }, tabs.map((t) =>
-    h("button", { type: "button", role: "tab", "aria-selected": String(t.id === state.tab), text: t.label, onclick: () => { state.tab = t.id; state.flash = null; renderShell(); } })));
+    h("button", { type: "button", role: "tab", "aria-selected": String(t.id === state.tab), text: t.label, onclick: () => { state.tab = t.id; state.flash = null; state.rosterCohort = null; renderShell(); } })));
   mount(
     h("div", { class: "who" },
       h("div", {}, h("h1", { text: "Hello, " + p.full_name }),
@@ -576,7 +668,7 @@ function takeFlash() { const f = state.flash ? msg("ok", state.flash) : ""; stat
 // ---------------------------------------------------------------------------
 function courseStage(course, sessions) {
   const t = today();
-  const weeks = FORMAT_WEEKS[course.format] || 16;
+  const weeks = course.weeks || 16;
   const done = sessions.filter((l) => !l.session_date || l.session_date <= t).length;
   let headline, sub;
   if (course.start_date && t < course.start_date) {
@@ -595,10 +687,10 @@ function courseStage(course, sessions) {
 
 async function renderMyCourse(panel) {
   const p = state.profile;
-  const [courses, lessons, mine, hosts] = await Promise.all([api.courses(), api.lessons(), api.mySubmissions(), api.hosts()]);
+  const [courses, lessons, mine, hosts, assignments] = await Promise.all([api.courses(), api.lessons(), api.mySubmissions(), api.hosts(), api.assignments()]);
   const course = courses.find((c) => c.id === p.course_id);
   if (!course) {
-    return panel.replaceChildren(h("div", { class: "empty" }, h("p", { text: "You haven't been added to a course yet." }), h("p", { class: "hint" }, "The Parvaaz team will add you soon. Questions? Write to ", h("b", { text: CONTACT }), ".")));
+    return panel.replaceChildren(h("div", { class: "empty" }, h("p", { text: "You haven't been added to a cohort yet." }), h("p", { class: "hint" }, "The Parvaaz team will add you soon. Questions? Write to ", h("b", { text: CONTACT }), ".")));
   }
   const t = today(), weekAhead = addDays(t, 7);
   const sessions = lessons.filter((l) => !l.course_id || l.course_id === course.id)
@@ -608,13 +700,14 @@ async function renderMyCourse(panel) {
   const later = sessions.filter((l) => l.session_date && l.session_date > weekAhead);
   const byLesson = Object.fromEntries(mine.map((s) => [s.lesson_id, s]));
   const stage = courseStage(course, sessions);
-  const instructors = hosts.filter((x) => x.role === "instructor").map((x) => x.full_name).filter(Boolean);
+  const assigned = new Set(assignments.filter((a) => a.course_id === course.id).map((a) => a.instructor_id));
+  const instructors = hosts.filter((x) => assigned.has(x.id)).map((x) => x.full_name).filter(Boolean);
   const hwOpen = completed.filter((l) => l.homework && !byLesson[l.id]).length;
 
   const facts = h("dl", { class: "facts" });
   const fact = (k, v) => { if (v) facts.append(h("dt", { text: k }), h("dd", { text: v })); };
-  fact("Format", FORMAT_LABEL[course.format]);
-  fact("Cohort", course.cohort);
+  fact("Cohort", cohortLabel(course) + (course.cohort ? " · " + course.cohort : ""));
+  fact("Course", course.name + " (" + (course.weeks || 16) + (course.weeks === 1 ? " week)" : " weeks)"));
   fact("Dates", course.start_date ? fmtDate(course.start_date) + (course.end_date ? " to " + fmtDate(course.end_date) : "") : "");
   fact("Where", course.location);
   fact(instructors.length > 1 ? "Instructors" : "Instructor", instructors.join(", "));
@@ -625,7 +718,7 @@ async function renderMyCourse(panel) {
   panel.replaceChildren(
     takeFlash(),
     h("section", { class: "course-card", "aria-label": "Your course" },
-      h("div", {}, h("span", { class: "hint", text: "You're enrolled in" }), h("h2", { text: course.name }), course.description ? h("p", { class: "pre", text: course.description }) : "", facts),
+      h("div", {}, h("span", { class: "hint", text: "You're in" }), h("h2", { text: courseName(course) }), course.description ? h("p", { class: "pre", text: course.description }) : "", facts),
       h("div", { class: "stage" },
         h("span", { class: "hint", text: "Where you are" }),
         h("p", { class: "big", text: stage.headline }),
@@ -877,18 +970,34 @@ async function renderMyProfile(panel) {
 // ---------------------------------------------------------------------------
 // Instructors and admins: review homework and give feedback
 // ---------------------------------------------------------------------------
+// Each student's attrition status in a cohort ("active" when nothing has been recorded)
+function statusOf(statuses, studentId, courseId) {
+  return statuses.find((s) => s.student_id === studentId && s.course_id === courseId) || { status: "active", changed_on: null, reason: "" };
+}
+const STATUS_LABEL = { active: "Active", dropped: "Dropped out", deferred: "Deferred", completed: "Completed" };
+const STATUS_CHIP = { active: "ok", dropped: "bad", deferred: "warn", completed: "role" };
+
 async function renderReview(panel) {
-  const [lessons, people, courses] = await Promise.all([api.lessons(), api.people(), api.courses()]);
-  const withHw = lessons.filter((l) => l.homework);
-  if (!withHw.length) return panel.replaceChildren(h("p", { class: "empty", text: "No sessions with homework yet. Add one in the Sessions tab." }));
-  if (!withHw.find((l) => l.id === state.reviewLesson)) state.reviewLesson = withHw[0].id;
-  const lesson = withHw.find((l) => l.id === state.reviewLesson);
-  const cById = Object.fromEntries(courses.map((c) => [c.id, c]));
+  const [lessons, people, courses, statuses] = await Promise.all([api.lessons(), api.people(), myCohorts(), api.statuses()]);
+  if (!courses.length) return panel.replaceChildren(h("p", { class: "empty", text: "You haven't been assigned to a cohort yet. An admin can assign you in the Cohorts tab." }));
+  const withHw = lessons.filter((l) => l.homework && l.course_id);
+  const cohortsWithHw = courses.filter((c) => withHw.some((l) => l.course_id === c.id));
+  if (!cohortsWithHw.length) return panel.replaceChildren(h("p", { class: "empty", text: "No sessions with homework yet. Add one in the Sessions tab." }));
+  if (!cohortsWithHw.find((c) => c.id === state.reviewCohort)) state.reviewCohort = cohortsWithHw[0].id;
+  const cohort = cohortsWithHw.find((c) => c.id === state.reviewCohort);
+  const sessions = withHw.filter((l) => l.course_id === cohort.id).sort((a, b) => a.position - b.position);
+  if (!sessions.find((l) => l.id === state.reviewLesson)) state.reviewLesson = sessions[0].id;
+  const lesson = sessions.find((l) => l.id === state.reviewLesson);
+  const pickCohort = h("select", { id: "review-cohort", onchange: () => { state.reviewCohort = pickCohort.value; state.reviewLesson = null; renderReview(panel); } },
+    cohortsWithHw.map((c) => h("option", { value: c.id, selected: c.id === cohort.id, text: courseName(c) + (c.cohort ? " · " + c.cohort : "") })));
   const pick = h("select", { id: "review-lesson", onchange: () => { state.reviewLesson = pick.value; renderReview(panel); } },
-    withHw.map((l) => h("option", { value: l.id, selected: l.id === lesson.id, text: courseName(cById[l.course_id]) + " · Session " + l.position + ". " + l.title })));
+    sessions.map((l) => h("option", { value: l.id, selected: l.id === lesson.id, text: "Session " + l.position + ". " + l.title })));
   const subs = await api.lessonSubmissions(lesson.id);
   const byStudent = Object.fromEntries(subs.map((s) => [s.student_id, s]));
-  const students = people.filter((p) => p.role === "student" && (!lesson.course_id || p.course_id === lesson.course_id));
+  // Students who have left the cohort aren't counted as missing homework
+  const inCohort = people.filter((p) => p.role === "student" && p.course_id === cohort.id);
+  const students = inCohort.filter((p) => ["active", "completed"].includes(statusOf(statuses, p.id, cohort.id).status) || byStudent[p.id]);
+  const left = inCohort.length - students.length;
   const pending = subs.filter((s) => !oneOf(s.feedback)).length;
   const list = [];
   for (const st of students) {
@@ -896,9 +1005,9 @@ async function renderReview(panel) {
     list.push(s ? await reviewCard(st, s) : h("div", { class: "sub" }, h("div", { class: "sub-head" }, h("b", { text: st.full_name || st.email }), h("span", { class: "chip warn", text: "Not submitted" }))));
   }
   panel.replaceChildren(
-    h("div", { class: "row", style: "margin-bottom:8px" }, h("label", { for: "review-lesson", style: "flex:1;min-width:240px" }, "Session", pick)),
-    h("p", { class: "hint", style: "margin-bottom:16px", text: subs.length + " of " + students.length + " students submitted · " + pending + " waiting for feedback" }),
-    list.length ? h("div", {}, list) : h("p", { class: "empty", text: "No approved students in this course yet." }));
+    h("div", { class: "grid2", style: "margin-bottom:8px" }, h("label", { for: "review-cohort" }, "Cohort", pickCohort), h("label", { for: "review-lesson" }, "Session", pick)),
+    h("p", { class: "hint", style: "margin-bottom:16px", text: subs.length + " of " + students.length + " students submitted · " + pending + " waiting for feedback" + (left ? " · " + left + " who left the cohort not shown" : "") }),
+    list.length ? h("div", {}, list) : h("p", { class: "empty", text: "No active students in this cohort yet." }));
 }
 
 async function reviewCard(st, s) {
@@ -934,11 +1043,15 @@ async function reviewCard(st, s) {
 // Instructors and admins: sessions (lesson plans, previews, homework)
 // ---------------------------------------------------------------------------
 async function renderManageSessions(panel, editing) {
-  const [lessons, courses] = await Promise.all([api.lessons(), api.courses()]);
+  const [allLessons, courses] = await Promise.all([api.lessons(), myCohorts()]);
+  if (!courses.length) return panel.replaceChildren(h("p", { class: "empty", text: state.profile.role === "admin" ? "Add a cohort in the Cohorts tab first." : "You haven't been assigned to a cohort yet. An admin can assign you in the Cohorts tab." }));
   const cById = Object.fromEntries(courses.map((c) => [c.id, c]));
-  const l = editing || { course_id: courses[0]?.id || "", position: (lessons.at(-1)?.position || 0) + 1, title: "", session_date: "", preview: "", plan: "", homework: "", due_date: "" };
+  const lessons = allLessons.filter((l) => cById[l.course_id]);
+  if (!cById[state.sessionsCohort]) state.sessionsCohort = courses[0].id;
+  const shown = lessons.filter((l) => l.course_id === state.sessionsCohort).sort((a, b) => a.position - b.position);
+  const l = editing || { course_id: state.sessionsCohort, position: (shown.at(-1)?.position || 0) + 1, title: "", session_date: "", preview: "", plan: "", homework: "", due_date: "" };
   const f = (id) => "lf-" + id;
-  const course = h("select", { id: f("course") }, h("option", { value: "", text: "All courses" }), courses.map((c) => h("option", { value: c.id, selected: c.id === l.course_id, text: courseName(c) })));
+  const course = h("select", { id: f("course"), required: true }, courses.map((c) => h("option", { value: c.id, selected: c.id === l.course_id, text: courseName(c) + (c.cohort ? " · " + c.cohort : "") })));
   const title = h("input", { type: "text", id: f("title"), required: true, value: l.title });
   const position = h("input", { type: "number", id: f("pos"), min: 1, value: l.position });
   const sdate = h("input", { type: "date", id: f("sdate"), value: l.session_date || "" });
@@ -958,14 +1071,15 @@ async function renderManageSessions(panel, editing) {
     busy(btn, true, "Saving…");
     try {
       await api.saveLesson({ ...l, course_id: course.value, title: title.value.trim(), position: Number(position.value) || 1, session_date: sdate.value, due_date: due.value, preview: preview.value.trim(), plan: plan.value.trim(), homework: homework.value.trim() }, fl);
-      state.flash = (l.id ? "Saved " : "Added ") + title.value.trim() + ".";
+      state.sessionsCohort = course.value;
+      state.flash = (l.id ? "Saved " : "Added ") + title.value.trim() + " to " + cohortLabel(cById[course.value]) + ".";
       await renderManageSessions(panel);
     } catch (err) { out.replaceChildren(msg("bad", errText(err))); busy(btn, false, label); }
   } },
     h("h2", { style: "font-size:1.15rem", text: l.id ? "Edit session" : "Add a session" }),
     h("div", { class: "grid2" },
       h("label", { for: f("title"), style: "grid-column:1/-1" }, "Title", title),
-      h("label", { for: f("course") }, "Course", course),
+      h("label", { for: f("course") }, "Cohort", course),
       h("label", { for: f("pos") }, "Session number", position),
       h("label", { for: f("sdate") }, "Session date", sdate),
       h("label", { for: f("due") }, "Homework due date", due)),
@@ -973,13 +1087,40 @@ async function renderManageSessions(panel, editing) {
     h("label", { for: f("plan") }, "Lesson plan", plan),
     h("label", { for: f("hw") }, "Homework", homework),
     h("label", { for: f("file") }, l.attachment_name ? "Replace materials (now: " + l.attachment_name + ")" : "Session materials (optional, up to 20 MB)", file),
-    h("p", { class: "hint", text: "Students see the preview in the 7 days before the session date, and the lesson plan, materials and homework from the session date onwards." }),
+    h("p", { class: "hint", text: "Each session and its homework belong to one cohort. Students see the preview in the 7 days before the session date, and the lesson plan, materials and homework from the session date onwards." }),
     h("div", { class: "row" }, btn, l.id ? h("button", { type: "button", class: "btn ghost", text: "Cancel", onclick: () => renderManageSessions(panel) }) : ""),
     out);
+
+  // Reuse a cohort's sessions for another cohort on the same trajectory, shifted to its start date
+  const count = (id) => lessons.filter((x) => x.course_id === id).length;
+  const from = h("select", { id: "cp-from" }, courses.map((c) => h("option", { value: c.id, text: courseName(c) + " (" + count(c.id) + " sessions)" })));
+  const to = h("select", { id: "cp-to" }, courses.map((c) => h("option", { value: c.id, selected: c.id === state.sessionsCohort, text: courseName(c) + " (" + count(c.id) + " sessions)" })));
+  const cpOut = h("div");
+  const cpBtn = h("button", { type: "submit", class: "btn ghost", text: "Copy sessions" });
+  const copy = h("details", { class: "card", style: "margin-top:16px" },
+    h("summary", { style: "cursor:pointer;font-weight:700", text: "Copy all sessions from one cohort to another" }),
+    h("form", { class: "stack", style: "margin-top:14px", onsubmit: async (e) => {
+      e.preventDefault();
+      const a = cById[from.value], b = cById[to.value];
+      if (a.id === b.id) { cpOut.replaceChildren(msg("bad", "Choose two different cohorts.")); return; }
+      if (!count(a.id)) { cpOut.replaceChildren(msg("bad", cohortLabel(a) + " has no sessions to copy.")); return; }
+      const shift = a.start_date && b.start_date ? daysBetween(a.start_date, b.start_date) : 0;
+      busy(cpBtn, true, "Copying…");
+      try {
+        const copied = await api.copySessions(a.id, b.id, shift);
+        state.sessionsCohort = b.id;
+        state.flash = "Copied " + copied + " sessions from " + cohortLabel(a) + " to " + cohortLabel(b) + (shift ? ", with dates moved by " + shift + " days to match its start date." : ".") + " Check the dates and edit anything that differs.";
+        await renderManageSessions(panel);
+      } catch (err) { cpOut.replaceChildren(msg("bad", errText(err))); busy(cpBtn, false, "Copy sessions"); }
+    } },
+      h("p", { class: "hint", text: "Useful when several cohorts follow the same course. Session and homework dates move by the gap between the two cohorts' start dates. Sessions already in the target cohort are kept." }),
+      h("div", { class: "grid2" }, h("label", { for: "cp-from" }, "Copy from", from), h("label", { for: "cp-to" }, "Copy to", to)),
+      h("div", { class: "row" }, cpBtn), cpOut));
+
   const t = today();
-  const sorted = lessons.slice().sort((a, b) => (a.course_id || "").localeCompare(b.course_id || "") || a.position - b.position);
-  const rows = sorted.map((x) => h("tr", {},
-    h("td", { text: courseName(cById[x.course_id]) }),
+  const filter = h("select", { id: "sessions-cohort", onchange: () => { state.sessionsCohort = filter.value; renderManageSessions(panel); } },
+    courses.map((c) => h("option", { value: c.id, selected: c.id === state.sessionsCohort, text: courseName(c) + (c.cohort ? " · " + c.cohort : "") })));
+  const rows = shown.map((x) => h("tr", {},
     h("td", { text: String(x.position) }),
     h("td", {}, h("b", { text: x.title }), x.attachment_name ? h("div", { class: "hint", text: "Materials: " + x.attachment_name }) : ""),
     h("td", {}, x.session_date ? fmtDate(x.session_date) : "—", " ",
@@ -988,107 +1129,219 @@ async function renderManageSessions(panel, editing) {
     h("td", {}, h("div", { class: "row" },
       h("button", { type: "button", class: "btn ghost small", text: "Edit", onclick: () => { renderManageSessions(panel, x); window.scrollTo({ top: 0, behavior: "smooth" }); } }),
       confirmButton("Delete", async () => { try { await api.deleteLesson(x); state.flash = "Deleted " + x.title + "."; await renderManageSessions(panel); } catch (err) { panel.prepend(msg("bad", errText(err))); } })))));
-  panel.replaceChildren(takeFlash(), form, h("h2", { class: "section-title", text: "All sessions" }),
-    lessons.length ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Course", "#", "Session", "Date", "Homework", ""].map((x) => h("th", { text: x })))), h("tbody", {}, rows)))
-      : h("p", { class: "empty", text: "No sessions yet. Add the first one above." }));
+  panel.replaceChildren(takeFlash(), form, copy,
+    h("h2", { class: "section-title", text: "Sessions by cohort" }),
+    h("label", { for: "sessions-cohort", style: "max-width:520px;margin-bottom:12px" }, "Cohort", filter),
+    shown.length ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["#", "Session", "Date", "Homework", ""].map((x) => h("th", { text: x })))), h("tbody", {}, rows)))
+      : h("p", { class: "empty", text: "No sessions in " + cohortLabel(cById[state.sessionsCohort]) + " yet. Add one above, or copy them from another cohort." }));
 }
 
 // ---------------------------------------------------------------------------
-// Admins: overview, courses, people and roles
+// Admins: overview, cohorts (instructors, roster, attrition), people and roles
 // ---------------------------------------------------------------------------
+// Headcounts for one cohort from its students and their recorded statuses
+function cohortCounts(c, people, statuses) {
+  const students = people.filter((p) => p.role === "student" && p.course_id === c.id);
+  const by = { active: 0, dropped: 0, deferred: 0, completed: 0 };
+  for (const s of students) by[statusOf(statuses, s.id, c.id).status]++;
+  const left = by.dropped + by.deferred;
+  return { enrolled: students.length, ...by, left, rate: students.length ? Math.round((left / students.length) * 100) : 0 };
+}
+
 async function renderOverview(panel) {
-  const [people, lessons, subs, slots, courses] = await Promise.all([api.people(), api.lessons(), api.allSubmissions(), api.allSlots(), api.courses()]);
+  const [people, lessons, subs, slots, courses, statuses, assignments] = await Promise.all([api.people(), api.lessons(), api.allSubmissions(), api.allSlots(), api.courses(), api.statuses(), api.assignments()]);
+  courses.sort(byCohortNumber);
   const count = (r) => people.filter((p) => p.role === r).length;
   const waiting = subs.filter((s) => !oneOf(s.feedback)).length;
-  const noCourse = people.filter((p) => p.role === "student" && !p.course_id).length;
+  const noCohort = people.filter((p) => p.role === "student" && !p.course_id).length;
+  const noInstructor = courses.filter((c) => !assignments.some((a) => a.course_id === c.id) && cohortStatus(c)[0] !== "Finished").length;
   const booked = slots.filter((o) => o.booked_by).length;
-  const goPeople = h("button", { type: "button", class: "btn small", text: "Open People and roles", onclick: () => { state.tab = "people"; renderShell(); } });
+  const running = courses.filter((c) => cohortStatus(c)[0] === "Running").length;
+  const goTo = (tab, text) => h("button", { type: "button", class: "btn small", text, onclick: () => { state.tab = tab; renderShell(); } });
+  const pName = Object.fromEntries(people.map((p) => [p.id, p.full_name || p.email]));
+  const rows = courses.map((c) => {
+    const k = cohortCounts(c, people, statuses);
+    const [st, chip] = cohortStatus(c);
+    const inst = assignments.filter((a) => a.course_id === c.id).map((a) => pName[a.instructor_id]).filter(Boolean);
+    return h("tr", {},
+      h("td", {}, h("b", { text: cohortLabel(c) }), h("div", { class: "hint", text: c.name + (c.cohort ? " · " + c.cohort : "") })),
+      h("td", {}, h("span", { class: "chip " + chip, text: st })),
+      h("td", { text: inst.join(", ") || "—" }),
+      h("td", { text: String(k.enrolled) }),
+      h("td", { text: String(k.active) }),
+      h("td", { text: k.left ? k.left + " (" + k.rate + "%)" : "0" }),
+      h("td", { text: String(lessons.filter((l) => l.course_id === c.id).length) }));
+  });
   panel.replaceChildren(
     h("div", { class: "stats" },
-      [[count("student"), "students"], [count("mentor") + count("instructor"), "mentors and instructors"], [courses.length, "courses"], [lessons.length, "sessions"],
+      [[running + " of " + courses.length, "cohorts running now"], [count("student"), "students"], [count("instructor"), "instructors"], [count("mentor"), "mentors"],
        [waiting, "homework waiting for feedback"], [booked, "upcoming office hours booked"], [slots.length - booked, "open office-hour slots"], [count("pending"), "sign-ups awaiting approval"]]
         .map(([n, t]) => h("div", { class: "stat" }, h("b", { text: String(n) }), h("span", { text: t })))),
-    count("pending") || noCourse ? h("div", { class: "msg info", style: "margin-top:16px;display:grid;gap:8px" },
+    count("pending") || noCohort || noInstructor ? h("div", { class: "msg info", style: "margin-top:16px;display:grid;gap:8px" },
       count("pending") ? h("span", { text: count("pending") + " new sign-up" + (count("pending") > 1 ? "s are" : " is") + " waiting for approval." }) : "",
-      noCourse ? h("span", { text: noCourse + " student" + (noCourse > 1 ? "s haven't" : " hasn't") + " been added to a course." }) : "",
-      h("div", {}, goPeople)) : "",
+      noCohort ? h("span", { text: noCohort + " student" + (noCohort > 1 ? "s haven't" : " hasn't") + " been added to a cohort." }) : "",
+      noInstructor ? h("span", { text: noInstructor + " cohort" + (noInstructor > 1 ? "s have" : " has") + " no instructor assigned." }) : "",
+      h("div", { class: "row" }, count("pending") || noCohort ? goTo("people", "Open People and roles") : "", noInstructor ? goTo("cohorts", "Open Cohorts") : "")) : "",
+    h("h2", { class: "section-title", text: "Cohorts" }),
+    courses.length ? h("div", { class: "table-wrap" }, h("table", {},
+      h("thead", {}, h("tr", {}, ["Cohort", "Status", "Instructors", "Enrolled", "Active", "Left (attrition)", "Sessions"].map((x) => h("th", { text: x })))),
+      h("tbody", {}, rows))) : h("p", { class: "empty", text: "No cohorts yet. Add one in the Cohorts tab." }),
+    h("p", { class: "hint", style: "margin-top:8px", text: "Left = dropped out or deferred. Record these in Cohorts → Roster and attrition." }),
     h("div", { class: "card stack", style: "margin-top:20px" },
       h("h2", { style: "font-size:1.1rem", text: "Who can do what" }),
       h("div", { class: "table-wrap" }, h("table", {},
         h("thead", {}, h("tr", {}, ["Role", "Can do"].map((t) => h("th", { text: t })))),
         h("tbody", {},
-          [["Admin", "Everything instructors can, plus create courses, approve sign-ups, assign roles and courses, and see all office hours"],
-           ["Instructor", "Add sessions, previews and homework, read all submissions, give feedback, offer office hours"],
+          [["Admin", "Everything, on every cohort: create cohorts, assign instructors and students, record attrition, approve sign-ups and assign roles, see all office hours"],
+           ["Instructor", "On their assigned cohorts only: add sessions, previews and homework, read submissions, give feedback, record attrition. Can teach several cohorts. Also offers office hours"],
            ["Mentor", "Offer office hours, see who booked them, and edit the profile students see"],
-           ["Student", "See their course and progress, completed lesson plans and next week's preview, submit homework, read feedback, book office hours"],
+           ["Student", "In their own cohort: see the course and progress, completed lesson plans and next week's preview, submit homework, read feedback, book office hours"],
            ["Awaiting approval", "Nothing yet: they see a waiting message until an admin approves them"]]
             .map(([r, d]) => h("tr", {}, h("td", {}, h("b", { text: r })), h("td", { text: d }))))))));
 }
 
 async function renderCourses(panel, editing) {
-  const courses = await api.courses();
-  const c = editing || { name: "", format: "16-week", cohort: "", location: "", start_date: "", end_date: "", description: "" };
+  if (state.rosterCohort) return renderRoster(panel, state.rosterCohort);
+  const [courses, people, statuses, assignments, lessons] = await Promise.all([api.courses(), api.people(), api.statuses(), api.assignments(), api.lessons()]);
+  courses.sort(byCohortNumber);
+  const instructors = people.filter((p) => p.role === "instructor" || p.role === "admin").sort((a, b) => (a.full_name || "").localeCompare(b.full_name || ""));
+  const nextNumber = Math.max(0, ...courses.map((c) => c.cohort_number || 0)) + 1;
+  const c = editing || { cohort_number: nextNumber, name: TRAJECTORIES[0][0], weeks: TRAJECTORIES[0][1], cohort: "", location: "", start_date: "", end_date: "", description: "" };
+  const assigned = new Set(assignments.filter((a) => a.course_id === c.id).map((a) => a.instructor_id));
   const f = (id) => "cf-" + id;
-  const format = h("select", { id: f("format") }, Object.entries(FORMAT_LABEL).map(([v, t]) => h("option", { value: v, selected: v === c.format, text: t })));
-  const name = h("input", { type: "text", id: f("name"), required: true, value: c.name, placeholder: "e.g. 16-week course" });
-  const cohort = h("input", { type: "text", id: f("cohort"), value: c.cohort, placeholder: "e.g. GNDEC, Spring 2027" });
+  const known = TRAJECTORIES.find(([n]) => n === c.name);
+  const number = h("input", { type: "number", id: f("num"), min: 1, required: true, value: c.cohort_number ?? nextNumber });
+  const traj = h("select", { id: f("traj") }, TRAJECTORIES.map(([n, w]) => h("option", { value: n, selected: known && known[0] === n, text: n + " (" + w + " weeks)" })), h("option", { value: "other", selected: !known, text: "Other…" }));
+  const otherName = h("input", { type: "text", id: f("other"), value: known ? "" : c.name, placeholder: "e.g. 8-week weekend course" });
+  const weeks = h("input", { type: "number", id: f("weeks"), min: 1, max: 104, value: c.weeks || 16 });
+  const otherWrap = h("label", { for: f("other"), hidden: !!known }, "Trajectory name", otherName);
+  traj.addEventListener("change", () => {
+    const t = TRAJECTORIES.find(([n]) => n === traj.value);
+    otherWrap.hidden = !!t;
+    if (t) weeks.value = t[1];
+  });
+  const details = h("input", { type: "text", id: f("details"), value: c.cohort, placeholder: "e.g. GNDEC, Aug 2026" });
   const location = h("input", { type: "text", id: f("loc"), value: c.location, placeholder: "e.g. GNDEC, Ludhiana or Online" });
   const start = h("input", { type: "date", id: f("start"), value: c.start_date || "" });
   const end = h("input", { type: "date", id: f("end"), value: c.end_date || "" });
   const desc = h("textarea", { class: "short", id: f("desc"), placeholder: "A short description students see on their course page." }); desc.value = c.description || "";
-  format.addEventListener("change", () => { if (!name.value.trim() || Object.values(FORMAT_LABEL).includes(name.value)) name.value = FORMAT_LABEL[format.value]; });
-  if (!c.id && !c.name) name.value = FORMAT_LABEL[c.format];
+  const boxes = instructors.map((p) => h("label", { style: "display:flex;gap:8px;align-items:center;font-weight:400" },
+    h("input", { type: "checkbox", value: p.id, checked: assigned.has(p.id) }), (p.full_name || p.email) + (p.role === "admin" ? " (admin)" : "")));
   const out = h("div");
-  const label = c.id ? "Save changes" : "Add course";
+  const label = c.id ? "Save changes" : "Add cohort";
   const btn = h("button", { type: "submit", class: "btn", text: label });
   const form = h("form", { class: "card stack", onsubmit: async (e) => {
     e.preventDefault();
-    if (!name.value.trim()) { out.replaceChildren(msg("bad", "Give the course a name.")); return; }
+    const n = Number(number.value);
+    if (!n || n < 1) { out.replaceChildren(msg("bad", "Give the cohort a number, such as 3.")); return; }
+    if (courses.some((x) => x.cohort_number === n && x.id !== c.id)) { out.replaceChildren(msg("bad", "Cohort " + n + " already exists. Use a different number.")); return; }
+    const name = traj.value === "other" ? otherName.value.trim() : traj.value;
+    if (!name) { out.replaceChildren(msg("bad", "Name the course trajectory.")); return; }
     if (start.value && end.value && end.value < start.value) { out.replaceChildren(msg("bad", "The end date must be after the start date.")); return; }
     busy(btn, true, "Saving…");
     try {
-      await api.saveCourse({ ...c, name: name.value.trim(), format: format.value, cohort: cohort.value.trim(), location: location.value.trim(), start_date: start.value, end_date: end.value, description: desc.value.trim() });
-      state.flash = (c.id ? "Saved " : "Added ") + name.value.trim() + "."; await renderCourses(panel);
-    } catch (err) { out.replaceChildren(msg("bad", errText(err))); busy(btn, false, label); }
+      await api.saveCourse({ ...c, cohort_number: n, name, weeks: Math.max(1, Math.min(104, Number(weeks.value) || 16)), cohort: details.value.trim(), location: location.value.trim(), start_date: start.value, end_date: end.value, description: desc.value.trim() });
+      const saved = (await api.courses()).find((x) => x.cohort_number === n);
+      if (saved) await api.setInstructors(saved.id, boxes.map((b) => b.querySelector("input")).filter((i) => i.checked).map((i) => i.value));
+      state.flash = (c.id ? "Saved " : "Added ") + "Cohort " + n + "."; await renderCourses(panel);
+    } catch (err) { out.replaceChildren(msg("bad", /duplicate|unique/i.test(errText(err)) ? "Cohort " + n + " already exists. Use a different number." : errText(err))); busy(btn, false, label); }
   } },
-    h("h2", { style: "font-size:1.15rem", text: c.id ? "Edit course" : "Add a course" }),
+    h("h2", { style: "font-size:1.15rem", text: c.id ? "Edit " + cohortLabel(c) : "Add a cohort" }),
+    h("p", { class: "hint", text: "Several cohorts can run at the same time on the same course, for example two 16-week cohorts at different colleges. Each has its own students, instructors, sessions and homework." }),
     h("div", { class: "grid2" },
-      h("label", { for: f("format") }, "Format", format),
-      h("label", { for: f("name") }, "Name", name),
-      h("label", { for: f("cohort") }, "Cohort", cohort),
+      h("label", { for: f("num") }, "Cohort number", number),
+      h("label", { for: f("traj") }, "Course trajectory", traj),
+      otherWrap,
+      h("label", { for: f("weeks") }, "Length in weeks", weeks),
+      h("label", { for: f("details") }, "Details", details),
       h("label", { for: f("loc") }, "Where", location),
       h("label", { for: f("start") }, "Start date", start),
       h("label", { for: f("end") }, "End date", end)),
     h("label", { for: f("desc") }, "Description", desc),
+    h("fieldset", { style: "border:1px solid var(--rule);padding:12px 14px;margin:0;display:grid;gap:6px" },
+      h("legend", { style: "font-weight:700;font-size:.9rem;padding:0 4px", text: "Instructors for this cohort" }),
+      boxes.length ? boxes : h("p", { class: "hint", text: "No instructors yet. Give someone the Instructor role in People and roles first." }),
+      h("p", { class: "hint", text: "An instructor can teach several cohorts. They see and manage only the cohorts ticked here." })),
     h("div", { class: "row" }, btn, c.id ? h("button", { type: "button", class: "btn ghost", text: "Cancel", onclick: () => renderCourses(panel) }) : ""),
     out);
-  const rows = courses.map((x) => h("tr", {},
-    h("td", {}, h("b", { text: x.name }), x.cohort ? h("div", { class: "hint", text: x.cohort }) : ""),
-    h("td", { text: FORMAT_LABEL[x.format] }),
-    h("td", { text: x.start_date ? fmtDate(x.start_date) + (x.end_date ? " to " + fmtDate(x.end_date) : "") : "—" }),
-    h("td", { text: x.location || "—" }),
-    h("td", {}, h("div", { class: "row" },
-      h("button", { type: "button", class: "btn ghost small", text: "Edit", onclick: () => { renderCourses(panel, x); window.scrollTo({ top: 0, behavior: "smooth" }); } }),
-      confirmButton("Delete", async () => { try { await api.deleteCourse(x); state.flash = "Deleted " + x.name + ". Its sessions were deleted too."; await renderCourses(panel); } catch (err) { panel.prepend(msg("bad", errText(err))); } })))));
-  panel.replaceChildren(takeFlash(), form, h("h2", { class: "section-title", text: "All courses" }),
-    courses.length ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Course", "Format", "Dates", "Where", ""].map((x) => h("th", { text: x })))), h("tbody", {}, rows)))
-      : h("p", { class: "empty", text: "No courses yet. Add the 16-week course and the 2-week crash course above." }),
-    h("p", { class: "hint", style: "margin-top:10px", text: "Deleting a course also deletes its sessions and the homework submitted for them." }));
+  const pName = Object.fromEntries(people.map((p) => [p.id, p.full_name || p.email]));
+  const rows = courses.map((x) => {
+    const k = cohortCounts(x, people, statuses);
+    const [st, chip] = cohortStatus(x);
+    const inst = assignments.filter((a) => a.course_id === x.id).map((a) => pName[a.instructor_id]).filter(Boolean);
+    return h("tr", {},
+      h("td", {}, h("b", { text: cohortLabel(x) }), h("div", { class: "hint", text: x.name + " · " + x.weeks + " weeks" })),
+      h("td", {}, x.cohort || "—", h("div", { class: "hint", text: x.location || "" })),
+      h("td", {}, x.start_date ? fmtDate(x.start_date) + (x.end_date ? " to " + fmtDate(x.end_date) : "") : "—", " ", h("span", { class: "chip " + chip, text: st })),
+      h("td", { text: inst.join(", ") || "—" }),
+      h("td", { text: k.enrolled + " enrolled · " + k.active + " active" + (k.left ? " · " + k.left + " left (" + k.rate + "%)" : "") }),
+      h("td", {}, h("div", { class: "row" },
+        h("button", { type: "button", class: "btn small", text: "Roster and attrition", onclick: () => { state.rosterCohort = x.id; renderCourses(panel); window.scrollTo({ top: 0 }); } }),
+        h("button", { type: "button", class: "btn ghost small", text: "Edit", onclick: () => { renderCourses(panel, x); window.scrollTo({ top: 0, behavior: "smooth" }); } }),
+        confirmButton("Delete", async () => { try { await api.deleteCourse(x); state.flash = "Deleted " + cohortLabel(x) + ", with its sessions and homework."; await renderCourses(panel); } catch (err) { panel.prepend(msg("bad", errText(err))); } }))));
+  });
+  // Filter the list by trajectory when several kinds of cohort exist
+  const trajectories = [...new Set(courses.map((x) => x.name))];
+  panel.replaceChildren(takeFlash(), form, h("h2", { class: "section-title", text: "All cohorts" }),
+    courses.length ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Cohort", "Details", "Dates", "Instructors", "Students", ""].map((x) => h("th", { text: x })))), h("tbody", {}, rows)))
+      : h("p", { class: "empty", text: "No cohorts yet. Add the first one above." }),
+    trajectories.length > 1 ? h("p", { class: "hint", style: "margin-top:8px", text: trajectories.map((t) => courses.filter((x) => x.name === t).length + " × " + t).join(" · ") }) : "",
+    h("p", { class: "hint", style: "margin-top:6px", text: "Deleting a cohort also deletes its sessions, homework and attrition records. Its students move to No cohort." }));
+}
+
+// One cohort's students, with their status (attrition), date and reason
+async function renderRoster(panel, cohortId) {
+  const [courses, people, statuses] = await Promise.all([api.courses(), api.people(), api.statuses()]);
+  const c = courses.find((x) => x.id === cohortId);
+  const back = h("button", { type: "button", class: "btn ghost small", text: "← All cohorts", onclick: () => { state.rosterCohort = null; renderCourses(panel); } });
+  if (!c) { state.rosterCohort = null; return renderCourses(panel); }
+  const students = people.filter((p) => p.role === "student" && p.course_id === c.id).sort((a, b) => (a.full_name || a.email).localeCompare(b.full_name || b.email));
+  const k = cohortCounts(c, people, statuses);
+  const rows = students.map((p) => {
+    const cur = statusOf(statuses, p.id, c.id);
+    const who = p.full_name || p.email;
+    const status = h("select", { "aria-label": "Status for " + who }, Object.entries(STATUS_LABEL).map(([v, t]) => h("option", { value: v, selected: v === cur.status, text: t })));
+    const date = h("input", { type: "date", "aria-label": "Date for " + who, value: cur.changed_on || "" });
+    const reason = h("input", { type: "text", "aria-label": "Reason for " + who, value: cur.reason || "", placeholder: "e.g. took a job, health, moved away" });
+    const sync = () => { const leaving = status.value !== "active"; date.disabled = !leaving; reason.disabled = !leaving; if (leaving && !date.value) date.value = today(); };
+    status.addEventListener("change", sync); sync();
+    const note = h("span", { class: "hint" });
+    const save = h("button", { type: "button", class: "btn small", text: "Save", onclick: async () => {
+      busy(save, true, "Saving…");
+      try { await api.setStatus(p.id, c.id, status.value, status.value === "active" ? null : date.value, status.value === "active" ? "" : reason.value.trim()); note.textContent = "Saved"; }
+      catch (err) { note.textContent = errText(err); }
+      busy(save, false, "Save");
+    } });
+    return h("tr", {},
+      h("td", {}, h("b", { text: p.full_name || "(no name yet)" }), h("div", { class: "hint", text: p.email })),
+      h("td", {}, status), h("td", {}, date), h("td", {}, reason), h("td", {}, h("div", { class: "row" }, save, note)));
+  });
+  panel.replaceChildren(
+    h("div", { class: "row", style: "margin-bottom:14px" }, back),
+    h("h2", { style: "font-size:1.25rem", text: courseName(c) + (c.cohort ? " · " + c.cohort : "") }),
+    h("div", { class: "stats", style: "margin:14px 0" },
+      [[k.enrolled, "enrolled"], [k.active, "active"], [k.completed, "completed"], [k.dropped + " dropped · " + k.deferred + " deferred", "attrition " + k.rate + "%"]]
+        .map(([n, t]) => h("div", { class: "stat" }, h("b", { text: String(n) }), h("span", { text: t })))),
+    students.length ? h("div", { class: "table-wrap" }, h("table", {},
+      h("thead", {}, h("tr", {}, ["Student", "Status", "Date", "Reason (staff only)", ""].map((x) => h("th", { text: x })))),
+      h("tbody", {}, rows))) : h("p", { class: "empty", text: "No students in this cohort yet. Add them in People and roles." }),
+    h("p", { class: "hint", style: "margin-top:10px", text: "Mark a student as Dropped out or Deferred when they leave, with the date and a short reason. Students never see the reason. A student who left keeps their login; to remove access, set their role to Awaiting approval in People and roles." }));
 }
 
 async function renderPeople(panel) {
   const [people, courses] = await Promise.all([api.people(), api.courses()]);
+  courses.sort(byCohortNumber);
   const order = { pending: 0, admin: 1, instructor: 2, mentor: 3, student: 4 };
   people.sort((a, b) => order[a.role] - order[b.role] || (a.full_name || a.email).localeCompare(b.full_name || b.email));
   const rows = people.map((p) => {
     const who = p.full_name || p.email;
     const role = h("select", { "aria-label": "Role for " + who }, Object.entries(ROLE_LABEL).map(([v, t]) => h("option", { value: v, selected: v === p.role, text: t })));
-    const course = h("select", { "aria-label": "Course for " + who }, h("option", { value: "", text: "No course" }), courses.map((c) => h("option", { value: c.id, selected: c.id === p.course_id, text: courseName(c) })));
+    const course = h("select", { "aria-label": "Cohort for " + who }, h("option", { value: "", text: "No cohort" }), courses.map((c) => h("option", { value: c.id, selected: c.id === p.course_id, text: courseName(c) + (c.cohort ? " · " + c.cohort : "") })));
     const syncCourse = () => { course.disabled = role.value !== "student"; };
     role.addEventListener("change", syncCourse); syncCourse();
     const status = h("span", { class: "hint" });
     const save = h("button", { type: "button", class: "btn small", text: "Save", onclick: async () => {
-      if (role.value === "student" && !course.value) { status.textContent = "Choose a course for this student."; return; }
+      if (role.value === "student" && !course.value) { status.textContent = "Choose a cohort for this student."; return; }
       busy(save, true, "Saving…");
       try { await api.setAccess(p.id, role.value, role.value === "student" ? course.value : null); status.textContent = "Saved"; }
       catch (err) { status.textContent = errText(err); }
@@ -1099,8 +1352,8 @@ async function renderPeople(panel) {
       h("td", {}, role), h("td", {}, course), h("td", {}, h("div", { class: "row" }, save, status)));
   });
   panel.replaceChildren(
-    h("p", { class: "hint", style: "margin-bottom:14px", text: "Everyone who signs in appears here as Awaiting approval. Choose their role, and a course for students, then Save. Only admins see this tab." }),
-    h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Person", "Role", "Course (students)", ""].map((t) => h("th", { text: t })))), h("tbody", {}, rows))));
+    h("p", { class: "hint", style: "margin-bottom:14px", text: "Everyone who signs in appears here as Awaiting approval. Choose their role, and a cohort for students, then Save. Assign instructors to cohorts in the Cohorts tab. Only admins see this tab." }),
+    h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Person", "Role", "Cohort (students)", ""].map((t) => h("th", { text: t })))), h("tbody", {}, rows))));
 }
 
 // ---------------------------------------------------------------------------

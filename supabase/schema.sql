@@ -12,13 +12,17 @@
 -- Every rule below is enforced by the database (row level security), not only by the portal page.
 
 -- ---------------------------------------------------------------------------
--- Courses (the 16-week course and the 2-week crash course, one row per cohort)
+-- Cohorts: one row per cohort. Several cohorts can run at once, each on its own
+-- course trajectory (16-week course, 2-week crash course, or another one).
+-- Students, sessions and homework all belong to one cohort.
+-- (The table keeps the name "courses" so the rest of the setup stays simple.)
 -- ---------------------------------------------------------------------------
 create table public.courses (
-  id           uuid primary key default gen_random_uuid(),
-  name         text not null,
-  format       text not null default '16-week' check (format in ('16-week', '2-week')),
-  cohort       text not null default '',
+  id             uuid primary key default gen_random_uuid(),
+  cohort_number  integer unique,                    -- Cohort 1, Cohort 2, ...
+  name           text not null,                     -- the course trajectory, e.g. "16-week course"
+  weeks          integer not null default 16 check (weeks between 1 and 104),
+  cohort         text not null default '',          -- details, e.g. "GNDEC, Aug 2026"
   location     text not null default '',
   start_date   date,
   end_date     date,
@@ -144,6 +148,57 @@ create policy "admins manage courses"
   with check (public.my_role() = 'admin');
 
 -- ---------------------------------------------------------------------------
+-- Instructors assigned to cohorts (an instructor can teach several cohorts)
+-- ---------------------------------------------------------------------------
+create table if not exists public.cohort_instructors (
+  course_id      uuid not null references public.courses (id) on delete cascade,
+  instructor_id  uuid not null references public.profiles (id) on delete cascade,
+  primary key (course_id, instructor_id)
+);
+
+alter table public.cohort_instructors enable row level security;
+
+drop policy if exists "approved people read instructor assignments" on public.cohort_instructors;
+create policy "approved people read instructor assignments"
+  on public.cohort_instructors for select using (public.is_approved());
+drop policy if exists "admins assign instructors" on public.cohort_instructors;
+create policy "admins assign instructors"
+  on public.cohort_instructors for all
+  using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+
+-- Admins work on every cohort; instructors only on the cohorts they're assigned to.
+create or replace function public.teaches(cohort uuid)
+returns boolean
+language sql stable
+security definer set search_path = public
+as $$
+  select public.my_role() = 'admin'
+      or (public.my_role() = 'instructor' and exists (
+            select 1 from public.cohort_instructors ci
+             where ci.course_id = cohort and ci.instructor_id = auth.uid()));
+$$;
+
+create or replace function public.teaches_lesson(lesson uuid)
+returns boolean
+language plpgsql stable
+security definer set search_path = public
+as $$
+begin
+  return public.teaches((select course_id from public.lessons where id = lesson));
+end;
+$$;
+
+create or replace function public.teaches_submission(sub uuid)
+returns boolean
+language plpgsql stable
+security definer set search_path = public
+as $$
+begin
+  return public.teaches_lesson((select lesson_id from public.submissions where id = sub));
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- Sessions (lesson plans) and homework
 -- ---------------------------------------------------------------------------
 create table public.lessons (
@@ -175,16 +230,16 @@ create policy "staff and mentors read all sessions"
 
 create policy "staff add sessions"
   on public.lessons for insert
-  with check (public.is_staff());
+  with check (public.teaches(course_id));
 
 create policy "staff edit sessions"
   on public.lessons for update
-  using (public.is_staff())
-  with check (public.is_staff());
+  using (public.teaches(course_id))
+  with check (public.teaches(course_id));
 
 create policy "staff delete sessions"
   on public.lessons for delete
-  using (public.is_staff());
+  using (public.teaches(course_id));
 
 -- ---------------------------------------------------------------------------
 -- Homework submissions: one per student per session
@@ -210,7 +265,7 @@ create policy "students read their own submissions"
 
 create policy "staff read every submission"
   on public.submissions for select
-  using (public.is_staff());
+  using (public.teaches_lesson(lesson_id));
 
 create policy "students submit their own homework"
   on public.submissions for insert
@@ -244,16 +299,38 @@ create policy "students read feedback on their own work"
 
 create policy "staff read all feedback"
   on public.feedback for select
-  using (public.is_staff());
+  using (public.teaches_submission(submission_id));
 
 create policy "staff give feedback"
   on public.feedback for insert
-  with check (public.is_staff());
+  with check (public.teaches_submission(submission_id));
 
 create policy "staff edit feedback"
   on public.feedback for update
-  using (public.is_staff())
-  with check (public.is_staff());
+  using (public.teaches_submission(submission_id))
+  with check (public.teaches_submission(submission_id));
+
+-- ---------------------------------------------------------------------------
+-- Attrition: each student's status in their cohort, recorded by staff
+-- ---------------------------------------------------------------------------
+create table public.enrollment_status (
+  student_id   uuid not null references public.profiles (id) on delete cascade,
+  course_id    uuid not null references public.courses (id) on delete cascade,
+  status       text not null default 'active' check (status in ('active', 'dropped', 'deferred', 'completed')),
+  changed_on   date,
+  reason       text not null default '',
+  recorded_by  uuid references public.profiles (id) default auth.uid(),
+  updated_at   timestamptz not null default now(),
+  primary key (student_id, course_id)
+);
+
+alter table public.enrollment_status enable row level security;
+
+-- Only staff see and record attrition; students never see the reason recorded about them.
+create policy "staff read attrition" on public.enrollment_status for select using (public.teaches(course_id));
+create policy "staff record attrition" on public.enrollment_status for insert with check (public.teaches(course_id));
+create policy "staff update attrition" on public.enrollment_status for update using (public.teaches(course_id)) with check (public.teaches(course_id));
+create policy "staff delete attrition" on public.enrollment_status for delete using (public.teaches(course_id));
 
 -- ---------------------------------------------------------------------------
 -- Office hours: 30-minute slots offered by mentors and instructors
@@ -378,6 +455,18 @@ create policy "students upload into their own folder"
 create policy "students replace their own homework files"
   on storage.objects for update
   using (bucket_id = 'homework-files' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ---------------------------------------------------------------------------
+-- Table permissions for signed-in users
+-- (Newer Supabase projects don't grant these automatically. Row level security above still
+-- decides which rows each role sees. Signed-out visitors get no table access at all.)
+-- ---------------------------------------------------------------------------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
+revoke update on public.profiles from authenticated;
+grant update (full_name, headline, bio, meeting_link) on public.profiles to authenticated;
+revoke all on all tables in schema public from anon;
 
 -- ---------------------------------------------------------------------------
 -- Make yourself the first admin
