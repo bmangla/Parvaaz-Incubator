@@ -57,10 +57,11 @@ p { margin: 0; }
 .btn { display: inline-block; padding: 12px 20px; border-radius: 2px; background: var(--cta); color: var(--on-dark); font-weight: 700; text-decoration: none; border: 0; transition: background .15s ease; }
 .btn:hover { background: var(--cta-hover); }
 
-/* Funder thank-you bar above the header */
-.funder { background: var(--tint); color: var(--ink); border-bottom: 1px solid var(--rule); font-size: .9rem; }
-.funder .wrap { padding-block: 8px; text-align: center; }
-.funder a { color: var(--brand-ink); font-weight: 700; }
+/* Funder row above the partner logos */
+.funded { border-bottom: 0; padding-bottom: 0; }
+.logo.wide { grid-column: span 2; }
+.logo.wide img { max-height: 28px; }
+@media (max-width: 760px) { .logo.wide img { max-height: 22px; } }
 
 /* Header: brand bar and tab menu */
 .top { background: var(--brand); color: var(--on-dark); }
@@ -230,10 +231,6 @@ img { max-width: 100%; }
 <body>
 
 
-<div class="funder" role="note">
-  <div class="wrap">With thanks to <a href="https://www.anthropic.com" target="_blank" rel="noopener">Anthropic</a> for funding the Parvaaz AI Training Programme.</div>
-</div>
-
 <header class="top">
   <div class="wrap">
     <a class="brand" href="#top" aria-label="Parvaaz AI Training Programme, back to top">
@@ -268,6 +265,15 @@ img { max-width: 100%; }
         <div class="hero-cta">
           <a class="btn" href="#apply">Express interest</a>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band partners-top funded" aria-labelledby="funded-h">
+    <div class="wrap">
+      <div class="band-head"><div><h2 id="funded-h">Funded by</h2></div></div>
+      <div class="logo-row">
+        <a class="logo wide" href="https://www.anthropic.com/beneficial-deployments" target="_blank" rel="noopener"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTcwIiBoZWlnaHQ9IjY0IiB2aWV3Qm94PSIwIDAgNTcwIDY0IiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGFyaWEtbGFiZWw9IkFudGhyb3BpYyI+PHBhdGggZD0iTTEzOS40OTIgMTIuOTk0NUgxNjAuMjY1VjYyLjkzOTJIMTczLjUyNVYxMi45OTQ1SDE5NC4yOThWMS4wNjA3N0gxMzkuNDkyVjEyLjk5NDVaIiBmaWxsPSIjMTQxNDEzIj48L3BhdGg+PHBhdGggZD0iTTExNi4wNjYgNDQuMzc1N0w4OC4yMjEgMS4wNjA3N0g3My4xOTM0VjYyLjkzOTJIODYuMDExVjE5LjYyNDNMMTEzLjg1NiA2Mi45MzkySDEyOC44ODRWMS4wNjA3N0gxMTYuMDY2VjQ0LjM3NTdaIiBmaWxsPSIjMTQxNDEzIj48L3BhdGg+PHBhdGggZD0iTTI0Ny4zMzcgMjUuNzIzOEgyMTguMTY2VjEuMDYwNzdIMjA0LjkwNlY2Mi45MzkySDIxOC4xNjZWMzcuNjU3NUgyNDcuMzM3VjYyLjkzOTJIMjYwLjU5N1YxLjA2MDc3SDI0Ny4zMzdWMjUuNzIzOFoiIGZpbGw9IiMxNDE0MTMiPjwvcGF0aD48cGF0aCBkPSJNMjQuNjYzIDEuMDYwNzdMMCA2Mi45MzkySDEzLjc5MDFMMTguODM0IDQ5Ljk0NDdINDQuNjM2NUw0OS42Nzk2IDYyLjkzOTJINjMuNDY5NkwzOC44MDY2IDEuMDYwNzdIMjQuNjYzWk0yMy4yOTQ2IDM4LjQ1M0wzMS43MzQ4IDE2LjcwNzJMNDAuMTc1IDM4LjQ1M0gyMy4yOTQ2WiIgZmlsbD0iIzE0MTQxMyI+PC9wYXRoPjxwYXRoIGQ9Ik0zNzAuNDc1IDBDMzUyLjYxOSAwIDMzOS45NzggMTMuMjU5NyAzMzkuOTc4IDMyLjA4ODRDMzM5Ljk3OCA1MC43NDAzIDM1Mi42MTkgNjQgMzcwLjQ3NSA2NEMzODguMjQzIDY0IDQwMC43OTYgNTAuNzQwMyA0MDAuNzk2IDMyLjA4ODRDNDAwLjc5NiAxMy4yNTk3IDM4OC4yNDMgMCAzNzAuNDc1IDBaTTM3MC40NzUgNTEuNjI0M0MzNjAuMDQ0IDUxLjYyNDMgMzUzLjY4IDQ0LjE5ODkgMzUzLjY4IDMyLjA4ODRDMzUzLjY4IDE5LjgwMTEgMzYwLjA0NCAxMi4zNzU3IDM3MC40NzUgMTIuMzc1N0MzODAuODE4IDEyLjM3NTcgMzg3LjA5NCAxOS44MDExIDM4Ny4wOTQgMzIuMDg4NEMzODcuMDk0IDQ0LjE5ODkgMzgwLjgxOCA1MS42MjQzIDM3MC40NzUgNTEuNjI0M1oiIGZpbGw9IiMxNDE0MTMiPjwvcGF0aD48cGF0aCBkPSJNNTU1Ljg0NSA0Mi4xNjU3QzU1My41NDcgNDguMTc2OCA1NDguOTUgNTEuNjI0MyA1NDIuNjc0IDUxLjYyNDNDNTMyLjI0MyA1MS42MjQzIDUyNS44NzggNDQuMTk4OSA1MjUuODc4IDMyLjA4ODRDNTI1Ljg3OCAxOS44MDExIDUzMi4yNDMgMTIuMzc1NyA1NDIuNjc0IDEyLjM3NTdDNTQ4Ljk1IDEyLjM3NTcgNTUzLjU0NyAxNS44MjMyIDU1NS44NDUgMjEuODM0M0g1NjkuOTAxQzU2Ni40NTMgOC41NzQ1OSA1NTYuMTEgMCA1NDIuNjc0IDBDNTI0LjgxOCAwIDUxMi4xNzcgMTMuMjU5NyA1MTIuMTc3IDMyLjA4ODRDNTEyLjE3NyA1MC43NDAzIDUyNC44MTggNjQgNTQyLjY3NCA2NEM1NTYuMTk5IDY0IDU2Ni41NDEgNTUuMzM3IDU2OS45ODkgNDIuMTY1N0g1NTUuODQ1WiIgZmlsbD0iIzE0MTQxMyI+PC9wYXRoPjxwYXRoIGQ9Ik00NzEuMzM3IDEuMDYwNzdMNDk2IDYyLjkzOTJINTA5LjUyNUw0ODQuODYyIDEuMDYwNzdINDcxLjMzN1oiIGZpbGw9IiMxNDE0MTMiPjwvcGF0aD48cGF0aCBkPSJNNDQzLjQwMyAxLjA2MDc3SDQxMy4xNzFWNjIuOTM5Mkg0MjYuNDMxVjQwLjQ4NjJINDQzLjQwM0M0NTcuNDU5IDQwLjQ4NjIgNDY2LjAzMyAzMy4wNjA4IDQ2Ni4wMzMgMjAuNzczNUM0NjYuMDMzIDguNDg2MTkgNDU3LjQ1OSAxLjA2MDc3IDQ0My40MDMgMS4wNjA3N1pNNDQyLjc4NCAyOC41NTI1SDQyNi40MzFWMTIuOTk0NUg0NDIuNzg0QzQ0OS4zMjYgMTIuOTk0NSA0NTIuNzczIDE1LjY0NjQgNDUyLjc3MyAyMC43NzM1QzQ1Mi43NzMgMjUuOTAwNiA0NDkuMzI2IDI4LjU1MjUgNDQyLjc4NCAyOC41NTI1WiIgZmlsbD0iIzE0MTQxMyI+PC9wYXRoPjxwYXRoIGQ9Ik0zMjkuODEyIDE5Ljg4OTVDMzI5LjgxMiA4LjIyMDk5IDMyMS4yMzggMS4wNjA3NyAzMDcuMTgyIDEuMDYwNzdIMjc2Ljk1VjYyLjkzOTJIMjkwLjIxVjM4LjcxODJIMzA0Ljk3MUwzMTguMjMyIDYyLjkzOTJIMzMyLjkwNkwzMTguMjIzIDM2Ljg3MzRDMzI1LjU5MyAzNC4wNDAyIDMyOS44MTIgMjguMDc0MyAzMjkuODEyIDE5Ljg4OTVaTTI5MC4yMSAxMi45OTQ1SDMwNi41NjRDMzEzLjEwNSAxMi45OTQ1IDMxNi41NTIgMTUuMzgxMiAzMTYuNTUyIDE5Ljg4OTVDMzE2LjU1MiAyNC4zOTc4IDMxMy4xMDUgMjYuNzg0NSAzMDYuNTY0IDI2Ljc4NDVIMjkwLjIxVjEyLjk5NDVaIiBmaWxsPSIjMTQxNDEzIj48L3BhdGg+PC9zdmc+" alt="Anthropic"></a>
       </div>
     </div>
   </section>
