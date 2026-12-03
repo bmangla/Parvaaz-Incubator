@@ -57,6 +57,11 @@ p { margin: 0; }
 .btn { display: inline-block; padding: 12px 20px; border-radius: 2px; background: var(--cta); color: var(--on-dark); font-weight: 700; text-decoration: none; border: 0; transition: background .15s ease; }
 .btn:hover { background: var(--cta-hover); }
 
+/* Funder thank-you bar above the header */
+.funder { background: var(--tint); color: var(--ink); border-bottom: 1px solid var(--rule); font-size: .9rem; }
+.funder .wrap { padding-block: 8px; text-align: center; }
+.funder a { color: var(--brand-ink); font-weight: 700; }
+
 /* Header: brand bar and tab menu */
 .top { background: var(--brand); color: var(--on-dark); }
 .top .wrap { padding-block: 16px 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -224,6 +229,10 @@ img { max-width: 100%; }
 </head>
 <body>
 
+
+<div class="funder" role="note">
+  <div class="wrap">With thanks to <a href="https://www.anthropic.com" target="_blank" rel="noopener">Anthropic</a> for funding the Parvaaz AI Training Programme.</div>
+</div>
 
 <header class="top">
   <div class="wrap">
